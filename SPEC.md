@@ -1,0 +1,111 @@
+# SPEC: Last Bus Home
+
+Status: v1. This file is the source of truth. If code and SPEC disagree, fix one and log it in docs/DECISIONS.md.
+
+## 1. Purpose
+
+Drop a pin on a map of Chennai. A time slider runs from 8:00 pm to 12:00 am. As the slider moves, the part of the city you can still reach by MTC bus visibly shrinks. A headline number shows how much you have lost compared with 8 pm.
+
+The product is an honest picture of how fast the bus network dies at night. It is not a journey planner and must never present itself as one.
+
+## 2. Definitions (do not change without a DECISIONS entry)
+
+- **Departure time T**: the moment the user leaves the pin. Slider range 20:00 to 24:00, 5-minute steps.
+- **Service time**: seconds since midnight of the service day. Values above 86400 are valid (25:10:00 = 90600). Never wrap.
+- **Reachable stop**: a stop with earliest arrival time A such that A - T <= MAX_TRAVEL.
+- **MAX_TRAVEL**: default 90 min. User options 60, 90, 120.
+- **Walk speed**: 4.5 km/h along an assumed 1.3x detour over straight-line distance (effective 3.46 km/h straight-line).
+- **Access walk**: pin to boarding stop, max 10 min.
+- **Egress walk**: alighting stop to any map point, max 10 min. The reachable area is the union of egress walk disks around reachable stops, each disk sized by the time left.
+- **Transfer walk**: stop to stop, max 5 min (about 290 m straight-line).
+- **Minimum transfer buffer**: 60 s when changing trips.
+- **Mode A "Leave from here"** (MVP): forward earliest-arrival scan from the pin.
+- **Mode B "Get me home"** (milestone M6): pin is home. Shows where you could be and still reach the pin by MAX_TRAVEL after leaving at T. Implemented by the same scan on time-reversed connections.
+
+## 3. Data (see docs/DATA_AUDIT.md for measured facts)
+
+- Source: https://github.com/ungalsoththu/ChennaiGTFS, file data/chennai-unified-gtfs.zip, also listed as Mobility Database feed mdb-3360.
+- Use MTC bus only (agency_id 69, route_type 3). Exclude CMRL and Southern Railway rows in v1: the metro calendar ends 2021-12-31 and each suburban service is a single daily pattern.
+- Pin the exact zip by SHA-256 in data/SOURCE.json. Pipeline refuses to run if the hash differs, unless run with --accept-new-hash.
+- The feed is a scheduled timetable scraped from the MTC app, not real-time. UI must say "Scheduled timetable, collected April 2026 by a community project".
+- Treat every string in the feed as hostile (the calendar contains a script-injection test string). See section 8.
+
+## 4. Pipeline requirements (Python)
+
+- P1. Download or read the pinned zip. Parse with pandas using dtype=str for ids.
+- P2. Keep trips where service_id starts with "MTC" and the route is a bus. Keep only the stop_times of those trips.
+- P3. Reject (and count in a report) any trip that has non-increasing times, fewer than 2 stops, or an unknown stop_id.
+- P4. Flag, do not drop, hops faster than 80 km/h or slower than 3 km/h (straight-line distance over scheduled time). Write counts to build/quality.json. The one exception is a mid-trip visit that takes the bus far out of its way in an impossible time: the visit is skipped and the trip runs on (D11).
+- P5. Build connections: one row per hop (trip, from_stop, to_stop, dep, arr), keeping only dep >= 20:00 (72000 s) and dep <= 26:00 (93600 s). Trips coded 00:00 to 02:00 are added at +24 h, because they run after midnight of the evening shown (D10). Sort by dep ascending.
+- P6. Build footpaths: for each stop, neighbours within a 300 s walk, about 288 m straight-line (haversine, spatial index, no O(n^2) loop).
+- P7. Write outputs to web/public/data/: stops.json, names.json (route and trip end names), connections.bin.gz, footpaths.bin.gz, trips.bin.gz, meta.json (feed hash, feed date, counts, attribution). Only stops with service in the window are included.
+- P8. Stop ids in outputs are dense integers. Original ids are kept only as sanitised strings matching ^[A-Za-z0-9_.:-]{1,64}$. Stop names are stored as plain text and escaped by the UI.
+- P9. Deterministic: same input gives byte-identical output.
+- Size budget: all files under web/public/data total <= 3 MB gzipped.
+
+Binary layout (little-endian): connections.bin = header (uint32 count) then five Uint32 arrays of length count in order dep, arr, from, to, trip. footpaths.bin = uint32 stopCount, uint32 edgeCount, then Uint32 offsets[stopCount+1], Uint32 targets[edgeCount], Uint16 seconds[edgeCount]. trips.bin = uint32 count, then Uint32 arrays route, origin, destination, indexing names.json. Each .bin is shipped gzipped (D14).
+
+## 5. Reachability engine (TypeScript, runs in a Web Worker)
+
+- E1. Connection Scan Algorithm (earliest arrival). One pass over connections sorted by departure time, starting at the first connection with dep >= T + access walk.
+- E2. Initial arrivals: every stop within 10 min walk of the pin gets arrival = T + walk seconds. Find candidates with a spatial grid, not a full scan.
+- E3. Trip reachability: a trip is "boarded" if its from-stop arrival + 60 s buffer <= connection dep (same-trip continuation needs no buffer).
+- E4. After each earlier arrival by bus, relax footpaths (<= 5 min), even at a stop already reached sooner on foot. Walks never chain.
+- E5. Early exit once a connection departs after T + MAX_TRAVEL.
+- E6. Output per stop: earliest arrival or Infinity. No other state leaks between queries.
+- E7. Pure functions. No DOM access. Unit-testable in Node.
+- Performance target (to be measured, not assumed): one query under 50 ms in a desktop browser, and the full slider sweep (49 steps) under 3 s.
+
+## 6. UI requirements
+
+- U1. Map: MapLibre GL JS, centred on Chennai. Basemap source must allow this use. Verify terms before launch and log in DECISIONS.md.
+- U2. Click or drag sets the pin. The pin is never sent over the network. No analytics that record coordinates.
+- U3. Slider 20:00 to 24:00 with play/pause button (full sweep in about 10 s).
+- U4. Reachable area drawn as a raster overlay: for each reachable stop, a disk of radius = remaining egress walk (capped at 10 min), unioned. Colour by arrival time (single-hue ramp, colour-blind safe).
+- U5. Headline stat, updated live: "At HH:MM you can reach N stops, A km2, P% of what you could at 8:00 pm." Area comes from the raster, with the method stated in an info panel.
+- U6. A small line chart of area vs departure time for the current pin, with a marker at the current time.
+- U7. Info panel: definitions from section 2, data provenance, licence/attribution, known limits (section 9).
+- U8. Mobile-first layout. Works at 360 px width. Slider reachable with one thumb.
+- U9. Accessibility: keyboard-operable slider, text alternative for the stat, no information by colour alone, prefers-reduced-motion disables autoplay.
+- U10. Shareable URL: lat, lon, time, max-travel in the hash, plus the mode when it is "Get me home". Nothing else.
+- U11. If the pin is more than 800 m from any stop with service after 20:00, show "No bus service within walking distance at this time" instead of an empty map.
+
+## 7. Acceptance criteria (all must pass; a fail blocks the milestone)
+
+- A1. Pipeline runs from a clean checkout with one command (`make data`) and reproduces identical output hashes on two runs.
+- A2. build/quality.json lists every rejected trip and flagged hop count. Totals reconcile with input counts.
+- A3. Differential test: for 25 fixed random pins, CSA earliest arrivals equal an independent reference (time-expanded Dijkstra in Python over the same connections) for every stop. Zero mismatches.
+- A4. Property test: for a fixed pin, earliest arrival at any stop is non-decreasing in T across the slider. Zero violations.
+- A5. Toy-feed golden tests (hand-built GTFS in tests/fixtures/toy) cover: direct ride, transfer with buffer, missed transfer, after-midnight trip (25:xx), footpath transfer, unreachable stop.
+- A6. Reachable stop count for a pin in central Chennai is strictly lower at 23:30 than at 20:00 (do not hard-code expected values from this spec).
+- A7. Lighthouse performance >= 85 and accessibility >= 95 on the deployed page (mobile profile).
+- A8. A feed string such as `<script>alert(1)</script>` placed in a stop name or id in a test fixture renders as inert text and executes nothing (Playwright test).
+- A9. Manual spot check (human step, see docs/SPOTCHECK.md): at least 10 late departures from 3 terminals match the live MTC app or timetable board.
+- A10. No network request carries the pin coordinates (Playwright test inspects requests).
+
+## 8. Security and privacy
+
+- Escape or textContent all feed-derived text. No innerHTML with feed data. Strict Content-Security-Policy (no inline script, no eval).
+- Validate ids with the regex in P8 at build time; fail the build if any id fails after sanitising.
+- Static hosting only. No server, no cookies, no accounts.
+- Dependencies pinned by lockfile. No postinstall scripts from unknown packages.
+
+## 9. Known limits (must appear in the UI info panel)
+
+- Scheduled times, not live. Real buses run late, skip trips or break down.
+- Feed collected April 2026; MTC may have changed timetables since.
+- Only one weekday/weekend pattern exists in the feed, so the tool cannot show Sunday vs Monday differences.
+- Walking uses straight-line distance times 1.3, not the street network. Barriers such as rivers, rail lines and compounds are ignored.
+- Bus route shapes in the feed are straight lines, so the tool draws stops and areas, not routes.
+- Metro and suburban rail are excluded in v1.
+- Stops far from Chennai city may have lower coordinate accuracy (59 stops used by MTC trips lie outside a rough 12.6-13.5 N, 79.9-80.6 E box; they were checked and kept, D12).
+
+## 10. Out of scope for v1
+
+Live bus tracking, fares, route search, accounts, notifications, metro/rail layer, street-network walking, native apps.
+
+## 11. Licence and attribution
+
+- Feed compilation is declared ODbL/PDDL by its maintainers, while the repository sidebar shows MIT. The discrepancy is recorded in docs/DECISIONS.md. Attribute both the maintainers ("UngalSoththu / ChennaiGTFS") and the original source (MTC) in the UI and README.
+- The derived data files are a derivative database: publish them under ODbL with attribution. Re-check before launch.
+- Our code: MIT.
