@@ -1,36 +1,49 @@
 # Last Bus Home
 
-How much of Chennai can you still reach by bus as the night goes on? Drop a pin, slide the clock from 8 pm to midnight, and watch the city shrink.
+**How late can you leave and still get a bus home in Chennai?**
 
-It shows how the scheduled MTC bus network winds down in the evening. It is not a journey planner, and its timetable has **not been checked against running buses**.
+[**Open the map: last-bus-home.mythserver7.workers.dev**](https://last-bus-home.mythserver7.workers.dev/)
 
-## What it does
+[![The map at 10:15 pm. Teal shows what you can still reach by bus, grey shows what you have lost since 8 pm.](docs/images/desktop.jpg)](https://last-bus-home.mythserver7.workers.dev/)
 
-- Shades everywhere you can get to within 60, 90 or 120 minutes, coloured by travel time, with what you have lost since 8 pm in grey.
-- Answers "can I still get to T. Nagar?" for familiar areas and any stop you search for, with the arrival time and the last departure that works.
-- States the stops, area and share of your 8 pm reach at each moment, with a chart for the whole evening.
-- "Get me home" turns it around: where could you set off from and still make it back to the pin?
-- Lists the last scheduled bus of each route near the pin.
-- Runs entirely in the browser. Your location and searches never leave your device.
+Chennai gets smaller at night. At 8 pm the buses can take you almost anywhere. By 11 pm, much of the city is out of range. Pick a starting point, drag the moon towards midnight, and watch it happen.
 
-## Run it
+> [!NOTE]
+> Times come from a scheduled timetable collected in April 2026. They are not live and **have not been checked against running buses**. This is an independent project, not an MTC service, so confirm your bus before you depend on it.
+
+## What you can do with it
+
+| 8:00 pm | 10:45 pm | Your places |
+|:---:|:---:|:---:|
+| ![Reach at 8 pm](docs/images/phone-8pm.jpg) | ![Reach at 10:45 pm, much smaller](docs/images/phone-late.jpg) | ![A list of places with the time to leave by](docs/images/phone-places.jpg) |
+
+- **See how far you can get.** Teal is what you can still reach, and darker means sooner. Grey is what you have lost since 8 pm.
+- **Ask about a place.** "Can I still get to Adyar?" gives you an arrival time and the latest time to leave.
+- **Turn it around.** "Get me home" shows where you could be and still make it back.
+- **Find the last buses near you**, route by route, with the walk to each stop.
+- **Keep your location to yourself.** Everything is worked out on your device. There are no accounts, cookies or tracking.
+
+## How it works
+
+1. A Python pipeline reads the published timetable, rejects trips that cannot be right, and packs the evening into under 1 MB.
+2. Your browser downloads that once. A background worker then finds the earliest arrival at every stop, for every five minutes between 8 pm and midnight.
+3. The map shades a ten minute walk around each stop you can reach in time.
+
+The routing is compared stop by stop with a second, separately written version in Python, and the tests fail if they ever disagree. For the details, see the [architecture](docs/ARCHITECTURE.md), the [specification](SPEC.md) and the [decision log](docs/DECISIONS.md).
+
+Built with TypeScript, Vite, MapLibre GL JS and Python.
+
+## Run it yourself
 
 You need Python 3.11+, Node 22.19+ and make.
 
 ```
 make setup    # install pinned dependencies
-make dev      # build the timetable and start the dev server
+make dev      # build the timetable and start the site locally
+make verify   # run every check: lint, types, unit, routing and browser tests
 ```
 
-`make build` writes the production site to `web/dist`, ready for any static host. Set `BASE_PATH=/last-bus-home/` first if it will live under a sub-path.
-
-## Check it
-
-`make verify` rebuilds the timetable and runs lint, type checks, a dependency audit, unit tests, a comparison with an independent routing implementation, and browser tests. `make bench` times the engine and `make lighthouse` scores the page.
-
-## How it works
-
-A Python pipeline reads a pinned GTFS feed, rejects bad trips with a reason, and writes a timetable of under 1 MB compressed. In the browser, a Web Worker runs the Connection Scan Algorithm on it for each slider position. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [SPEC.md](SPEC.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
+`make build` writes the finished site to `web/dist`, ready for any static host. Set `BASE_PATH=/last-bus-home/` first if it will live under a sub-path. The live site is built from `main` by Cloudflare, using `wrangler.jsonc`.
 
 ## Data and its limits
 
@@ -42,7 +55,7 @@ The timetable comes from [UngalSoththu / ChennaiGTFS](https://github.com/ungalso
 - The shaded area is an estimate drawn around real stops, not a service boundary.
 - Metro and suburban rail are not included.
 
-[docs/DATA_AUDIT.md](docs/DATA_AUDIT.md) has the measurements. [docs/SPOTCHECK.md](docs/SPOTCHECK.md) lists what a person still has to check before a public launch.
+[docs/DATA_AUDIT.md](docs/DATA_AUDIT.md) has the measurements. [docs/SPOTCHECK.md](docs/SPOTCHECK.md) lists what a person still has to check before anyone should rely on the times.
 
 ## Licences
 
@@ -50,3 +63,8 @@ The timetable comes from [UngalSoththu / ChennaiGTFS](https://github.com/ungalso
 - **Timetable:** not covered by that licence. Upstream states ODbL/PDDL in its README and MIT in its LICENSE file, and MTC has published no terms that we found. This repository contains no feed data; the build downloads it. Read D17 in [docs/DECISIONS.md](docs/DECISIONS.md) before publishing the built site.
 - **Map:** © OpenStreetMap contributors (ODbL), OpenMapTiles schema, tiles by [OpenFreeMap](https://openfreemap.org).
 - **Fonts:** Anek Latin, SIL Open Font License.
+
+## Who made it
+
+**Mithun Veluru**, product engineer in Bengaluru.
+[GitHub](https://github.com/mithunveluru), [Portfolio](https://mithunveluru.is-a.dev), [LinkedIn](https://linkedin.com/in/mithunveluru)
