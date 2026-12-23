@@ -64,3 +64,6 @@ The first interface led with a percentage on a dark map, which did not answer wh
 
 ## D21. One panel, one gesture, continuous motion (2026-12-24)
 The page is now a full map with one panel: where you are, the evening, and a list of places. Bus lists and the travel limit are folded away. The chart is the slider: a moon is dragged along the line of area against time. The real range input lies over it unseen, so keyboards and screen readers work as before. The map is drawn from separate answers every 5 minutes, and the page blends between neighbours. A blend is a picture in transit, never an extra result: figures, places and the line's points come only from computed steps. If frames take longer than 42 ms on average, the map stops blending so that the controls stay quick. No animation library was added.
+
+## D22. Hosting on Cloudflare (2026-12-24)
+The site is static files on Cloudflare's free plan, set up in wrangler.jsonc. Ruff and pytest settings live in ruff.toml and pytest.ini because Cloudflare tries to install any repository with a pyproject.toml as a Python package, and this one is not a package.

@@ -1,0 +1,6 @@
+{
+  // Cloudflare serves the built site as plain files. There is no server code.
+  "name": "last-bus-home",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./web/dist" }
+}
