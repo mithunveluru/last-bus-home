@@ -4,21 +4,33 @@ import { departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
 import { clockTime } from '../engine/reach.ts';
 import type { Mode, Point } from '../engine/types.ts';
 import type { Frame, Nearby, Ready, Request, Response } from '../worker/messages.ts';
-import { clearChart, drawChart, moveMarker } from './chart.ts';
 import { byId } from './dom.ts';
-import { clock } from './format.ts';
-import { readLink, REGION, type View, writeLink } from './link.ts';
-import type { ReachMap } from './map.ts';
+import { createFold } from './fold.ts';
+import { clock, outlook } from './format.ts';
+import { readLink, REGION, stepNow, type View, writeLink } from './link.ts';
+import type { Insets, ReachMap } from './map.ts';
+import { still } from './motion.ts';
 import { showLastBuses, showNoService, showPlaces, showReading } from './panel.ts';
 import { createGazetteer, type Gazetteer, type Place } from './places.ts';
 import { createSearch } from './search.ts';
+import { drawEvening, moveTo } from './timeline.ts';
 
 const SWEEP_MS = 10_000;
+const STEP_MS = SWEEP_MS / STEP_COUNT;
 const LINK_DELAY_MS = 400;
+/** Must match the wide layout in app.css. */
+const BESIDE = matchMedia('(min-width: 860px), (min-width: 600px) and (max-height: 520px)');
 
 const slider = byId<HTMLInputElement>('slider');
 const play = byId<HTMLButtonElement>('play');
 const time = byId('time');
+const when = byId('when');
+const limitValue = byId('limit-value');
+const askBar = byId('ask');
+const sheet = byId('sheet');
+const panel = byId('panel');
+const evening = byId('evening');
+const busesFold = byId('buses-heading');
 const status = byId('status');
 const notice = byId('notice');
 const sentence = byId('sentence');
@@ -37,7 +49,7 @@ const app = byId('app');
 const worker = new Worker(new URL('../worker/worker.ts', import.meta.url), { type: 'module' });
 const ask = (request: Request) => worker.postMessage(request);
 
-let view: View = readLink(location.hash);
+let view: View = readLink(location.hash, new Date());
 let tripId = 0;
 let ready: Ready | undefined;
 let map: ReachMap | undefined;
@@ -47,7 +59,7 @@ let frameInFlight = false;
 let playing = 0;
 let linkTimer = 0;
 let gazetteer: Gazetteer | undefined;
-let lastStep: Int8Array | undefined;
+let reached: Uint8Array | undefined;
 /** The name shown for the pin: what was searched for, or the nearest stop. */
 let fromName = '';
 const added: Place[] = [];
@@ -72,13 +84,15 @@ function showTime() {
   slider.value = String(view.step);
   slider.setAttribute('aria-valuetext', label);
   time.textContent = label;
-  moveMarker(view.step);
+  when.textContent = view.step > 0 && view.step === stepNow(new Date()) ? 'Leave now' : 'Leave at';
+  moveTo(view.step, playing ? STEP_MS : undefined);
 }
 
 function showControls() {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[type=radio]')) {
     input.checked = input.value === (input.name === 'mode' ? view.mode : String(view.maxTravel));
   }
+  limitValue.textContent = `${view.maxTravel / 60} min`;
   legendEnd.textContent = `Within ${view.maxTravel / 60} min`;
   fromLabel.textContent = view.mode === 'leave' ? 'Leaving from' : 'Home';
   showTime();
@@ -95,10 +109,9 @@ function newTrip() {
   tripId++;
   frame = undefined;
   nearby = undefined;
-  lastStep = undefined;
+  reached = undefined;
   frameInFlight = true;
   app.setAttribute('aria-busy', 'true');
-  clearChart();
   const { lat, lon, mode, maxTravel, step } = view;
   ask({ type: 'trip', id: tripId, trip: { lat, lon, mode, maxTravel }, step });
   saveLink();
@@ -114,38 +127,43 @@ function setPin(point: Point, name?: string) {
 }
 
 function visitPlace(place: Place) {
-  // On a phone the map may have scrolled away.
-  byId('map').scrollIntoView({ block: 'nearest' });
+  // On a phone the list may be covering the map.
+  scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   map?.visit(place.stops);
 }
 
 function renderPlaces() {
-  if (!frame || !gazetteer) return;
-  const { travel, step } = frame;
   // With no bus near the pin, every row would say the same thing.
   placesSection.hidden = nearby?.walkable === 0;
+  const works = reached;
+  if (!frame || !gazetteer || !works) return;
+  const stopCount = frame.travel.length;
+  const { travel, step } = frame;
   const suggested = gazetteer.suggested(view).filter(({ name }) => !added.some((p) => p.name === name));
   const rows = [...added, ...suggested].map((place) => {
     const used = Math.min(...place.stops.map((stop) => travel[stop]));
     const reachable = used !== Infinity;
-    const last = lastStep;
-    return {
-      place,
-      reachable,
-      arrive:
-        reachable && view.mode === 'leave'
-          ? clockTime(view.mode, departureAt(step), view.maxTravel, used)
-          : undefined,
-      lastStep: last && Math.max(...place.stops.map((stop) => last[stop])),
-    };
+    const arrive =
+      reachable && view.mode === 'leave'
+        ? clockTime(view.mode, departureAt(step), view.maxTravel, used)
+        : undefined;
+    const steps = Array.from({ length: STEP_COUNT }, (_, at) => at).filter((at) =>
+      place.stops.some((stop) => works[at * stopCount + stop]),
+    );
+    return { place, outlook: outlook(step, reachable, steps, arrive, view.maxTravel) };
   });
-  showPlaces(rows, view.mode, step, visitPlace);
+  showPlaces(rows, view.mode, visitPlace);
+}
+
+function renderBuses() {
+  if (!frame || !nearby) return;
+  showLastBuses(nearby.lastBuses, view.mode, departureAt(frame.step));
 }
 
 function render() {
   if (!frame || !nearby) return;
   renderPlaces();
-  showLastBuses(nearby.lastBuses, view.mode, departureAt(frame.step));
+  renderBuses();
   if (nearby.walkable === 0) {
     showNoService(nearby.nearestStopM);
     return;
@@ -163,7 +181,7 @@ function render() {
 /** The first view frames the whole reach. After that the map is the user's to move. */
 function showOnMap() {
   if (!map || !frame) return;
-  map.show(frame, view);
+  map.show(frame, view, playing ? STEP_MS : undefined);
   if (!framed) map.frame();
   framed = true;
 }
@@ -192,7 +210,7 @@ function startPlaying() {
   playing = window.setInterval(() => {
     setStep(view.step + 1);
     if (view.step === STEP_COUNT - 1) stopPlaying();
-  }, SWEEP_MS / STEP_COUNT);
+  }, STEP_MS);
 }
 
 function showFailure(message: string) {
@@ -209,9 +227,9 @@ function showFailure(message: string) {
   for (const input of options.elements) (input as HTMLInputElement).disabled = true;
 }
 
-function applySweep(stats: StepStats[], last: Int8Array) {
-  drawChart(stats);
-  lastStep = last;
+function applySweep(stats: StepStats[], sweep: Uint8Array) {
+  drawEvening(stats);
+  reached = sweep;
   renderPlaces();
   app.setAttribute('aria-busy', 'false');
 }
@@ -244,7 +262,7 @@ worker.addEventListener('message', (event: MessageEvent<Response>) => {
     nearby = message;
     render();
   } else {
-    applySweep(message.stats, message.lastStep);
+    applySweep(message.stats, message.reached);
   }
 });
 
@@ -264,12 +282,15 @@ app.addEventListener('change', (event) => {
   newTrip();
 });
 
+createFold(busesFold, byId('buses-body'), renderBuses);
+createFold(byId('limit-heading'), byId('limit-body'));
+
 byId('open-info').addEventListener('click', () => info.showModal());
 byId('close-info').addEventListener('click', () => info.close());
 
 window.addEventListener('hashchange', () => {
   stopPlaying();
-  view = readLink(location.hash);
+  view = readLink(location.hash, new Date());
   showControls();
   map?.movePin(view);
   setPin(view);
@@ -327,6 +348,17 @@ byId('locate').addEventListener('click', () => {
   );
 });
 
+/** The parts of the map that the page covers when nothing has been scrolled. */
+function insets(): Insets {
+  const box = (element: HTMLElement) => element.getBoundingClientRect();
+  if (!BESIDE.matches) {
+    return { top: box(askBar).bottom, right: 0, bottom: innerHeight - box(sheet).top - scrollY, left: 0 };
+  }
+  // Held sideways, a phone shows the evening over the map instead of in the panel.
+  const over = getComputedStyle(evening).position === 'fixed';
+  return { top: 0, right: 0, bottom: over ? innerHeight - box(evening).top : 0, left: box(panel).right };
+}
+
 async function startMap() {
   try {
     const { createMap } = await import('./map.ts');
@@ -339,6 +371,7 @@ async function startMap() {
         notice.textContent = 'The background map did not load. Reach results still work.';
         notice.hidden = available;
       },
+      insets,
     );
     map = created;
     created.movePin(view);

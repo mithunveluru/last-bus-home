@@ -1,27 +1,37 @@
 :root {
   color-scheme: light;
   --paper: #ffffff;
-  --mist: #eef3f2;
-  --line: #dbe4e3;
-  --edge: #768a8d;
-  --ink: #10282d;
-  --quiet: #4d6367;
+  --mist: #edf2f2;
+  --line: #e1e9e9;
+  --edge: #788d92;
+  --ink: #0d2f3f;
+  --quiet: #4c646d;
   --teal: #065862;
-  --lacquer: #9c2242;
-  --thumb: 28px;
-  --gutter: 20px;
+  --moon: #ffd98a;
+  --late: #a3372b;
+  --gutter: 18px;
+  /* Everything that moves uses one of these two, so the page feels like one thing. */
+  --glide: 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  --fade: 260ms ease-out;
+  /* How much of the sheet shows before scrolling on a phone. */
+  --peek: 318px;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding: 290px 0 40px;
+}
+
 body {
   margin: 0;
-  background: var(--paper);
+  background: #f2f4f3;
   color: var(--ink);
   font: 400 16px/1.45 'Anek Latin Variable', system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 p,
@@ -35,6 +45,10 @@ button,
 input {
   font: inherit;
   color: inherit;
+}
+
+button {
+  touch-action: manipulation;
 }
 
 [hidden] {
@@ -55,40 +69,77 @@ input {
   outline-offset: 2px;
 }
 
-/* Phones: one page that scrolls, with the timeline fixed under the thumb. */
-html {
-  scroll-padding-bottom: 150px;
+/* The map is the page. On phones everything else floats over it or slides up across it. */
+.stage {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
 }
 
-#app {
-  padding-bottom: 136px;
+#map {
+  position: absolute;
+  inset: 0;
+  background: #f2f4f3;
+  font: inherit;
+}
+
+#ask {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px var(--gutter) 14px;
+  border-radius: 0 0 22px 22px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgb(13 47 63 / 0.14);
+}
+
+/* Lets the list of matches open over the sheet. */
+#ask:focus-within {
+  z-index: 4;
+}
+
+#sheet {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 22px;
+  margin-top: calc(100vh - var(--peek));
+  margin-top: calc(100svh - var(--peek));
+  padding: 0 var(--gutter) 28px;
+  border-radius: 24px 24px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -8px 30px rgb(13 47 63 / 0.2);
 }
 
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px var(--gutter) 6px;
 }
 
 h1 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   white-space: nowrap;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 700;
   line-height: 1;
 }
 
 .mark-pin {
-  fill: var(--lacquer);
+  fill: var(--ink);
 }
 
 .mark-moon {
-  fill: var(--paper);
+  fill: var(--moon);
 }
 
 .quiet {
@@ -98,40 +149,60 @@ h1 {
   background: none;
   color: var(--teal);
   font-size: 15px;
-  font-weight: 500;
-  text-decoration: underline;
-  text-decoration-color: rgb(6 88 98 / 0.35);
+  font-weight: 600;
+  text-decoration: underline transparent;
   text-underline-offset: 4px;
   cursor: pointer;
+  transition: text-decoration-color var(--fade);
 }
 
 .quiet:hover {
   text-decoration-color: currentColor;
 }
 
-.ask {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  padding: 4px var(--gutter) 12px;
-}
-
-fieldset {
+/* A choice between a few options, with a marker that slides to the chosen one. */
+.choice {
+  position: relative;
   display: flex;
   min-width: 0;
   margin: 0;
   padding: 3px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--mist);
 }
 
-fieldset label {
+.choice::before {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--count, 2));
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgb(13 47 63 / 0.2);
+  content: '';
+  transition: transform var(--glide);
+}
+
+.choice.three {
+  --count: 3;
+}
+
+.choice:has(label:nth-of-type(2) input:checked)::before {
+  transform: translateX(100%);
+}
+
+.choice:has(label:nth-of-type(3) input:checked)::before {
+  transform: translateX(200%);
+}
+
+.choice label {
   position: relative;
   flex: 1;
 }
 
-fieldset input {
+.choice input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -141,23 +212,22 @@ fieldset input {
   cursor: pointer;
 }
 
-fieldset label span {
+.choice label span {
   display: block;
-  padding: 8px 6px 6px;
-  border-radius: 8px;
+  padding: 9px 4px 7px;
+  border-radius: 9px;
   color: var(--quiet);
-  font-weight: 500;
-  text-align: center;
-}
-
-fieldset input:checked + span {
-  background: var(--paper);
-  color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgb(16 40 45 / 0.18);
+  line-height: 1.4;
+  text-align: center;
+  transition: color var(--fade);
 }
 
-fieldset input:focus-visible + span {
+.choice input:checked + span {
+  color: var(--ink);
+}
+
+.choice input:focus-visible + span {
   outline: 3px solid var(--teal);
 }
 
@@ -165,14 +235,14 @@ fieldset input:focus-visible + span {
   position: relative;
   display: flex;
   align-items: center;
-  border: 1.5px solid var(--edge);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  transition: box-shadow var(--fade);
 }
 
 .field:focus-within {
-  border-color: var(--teal);
-  box-shadow: 0 0 0 3px rgb(6 88 98 / 0.18);
+  box-shadow: inset 0 0 0 2px var(--teal), 0 0 0 4px rgb(6 88 98 / 0.16);
 }
 
 .field > label:not(.hidden) {
@@ -185,7 +255,7 @@ fieldset input:focus-visible + span {
 .field input {
   flex: 1;
   min-width: 0;
-  height: 46px;
+  height: 48px;
   padding: 3px 12px 0 8px;
   border: 0;
   background: none;
@@ -201,17 +271,27 @@ fieldset input:focus-visible + span {
   opacity: 1;
 }
 
+.field.small {
+  margin-top: 10px;
+}
+
+.field.small input {
+  padding-left: 14px;
+  font-size: 16px;
+}
+
 #locate {
   display: grid;
   flex: none;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
+  margin-right: 2px;
   border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0 9px 9px 0;
+  border-radius: 10px;
   background: none;
   cursor: pointer;
+  transition: background-color var(--fade);
 }
 
 #locate:hover {
@@ -233,17 +313,33 @@ fieldset input:focus-visible + span {
 .options {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 6px);
-  right: -1px;
-  left: -1px;
-  max-height: 340px;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  max-height: min(330px, 50vh);
   margin: 0;
   padding: 6px;
   overflow-y: auto;
-  border-radius: 12px;
+  overscroll-behavior: contain;
+  border-radius: 14px;
   background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line), 0 14px 34px rgb(16 40 45 / 0.2);
+  box-shadow: 0 0 0 1px var(--line), 0 16px 40px rgb(13 47 63 / 0.24);
   list-style: none;
+  transform-origin: top;
+  animation: unfold var(--glide);
+}
+
+.options.upward {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform-origin: bottom;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scaleY(0.94);
+  }
 }
 
 .options li {
@@ -251,9 +347,10 @@ fieldset input:focus-visible + span {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 10px 8px;
-  border-radius: 7px;
+  padding: 11px 10px 9px;
+  border-radius: 9px;
   cursor: pointer;
+  transition: background-color 140ms ease-out;
 }
 
 .options li:hover,
@@ -265,15 +362,14 @@ fieldset input:focus-visible + span {
   overflow-wrap: anywhere;
 }
 
-.option-name small {
+.option-name small,
+.option-away {
   color: var(--quiet);
   font-size: 14px;
 }
 
 .option-away {
   flex: none;
-  color: var(--quiet);
-  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -283,34 +379,25 @@ fieldset input:focus-visible + span {
 }
 
 .message {
-  color: var(--lacquer);
+  color: var(--late);
   font-size: 15px;
 }
 
-.stage {
-  position: relative;
-  height: 34vh;
-  height: 34svh;
-  min-height: 200px;
-}
-
-#map {
-  position: absolute;
-  inset: 0;
-  background: #f2f4f3;
-  font: inherit;
+.message:empty {
+  display: none;
 }
 
 .notice {
-  position: absolute;
-  z-index: 2;
-  top: 10px;
-  left: 10px;
-  max-width: min(360px, calc(100% - 70px));
-  padding: 8px 12px;
-  border-radius: 8px;
+  position: fixed;
+  z-index: 1;
+  top: 172px;
+  left: 12px;
+  max-width: calc(100% - 80px);
+  padding: 9px 13px 7px;
+  border-radius: 12px;
   background: var(--paper);
   font-size: 14px;
+  box-shadow: 0 2px 10px rgb(13 47 63 / 0.2);
 }
 
 #pin {
@@ -322,186 +409,245 @@ fieldset input:focus-visible + span {
   cursor: grab;
 }
 
+#pin svg {
+  display: block;
+  transform-origin: 50% 100%;
+  transition: transform var(--glide);
+}
+
+#pin:hover svg {
+  transform: scale(1.08);
+}
+
+#pin:active svg {
+  transform: translateY(-6px) scale(1.12);
+}
+
 #pin path {
-  fill: var(--lacquer);
+  fill: var(--ink);
   stroke: var(--paper);
   stroke-width: 2.5;
 }
 
 #pin circle {
-  fill: var(--paper);
+  fill: var(--moon);
 }
 
-.evening {
-  position: fixed;
-  z-index: 10;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 2px 12px;
+/* The evening: a sky that darkens as the moon is dragged along the falling line of reach. */
+#evening {
+  --night: 0;
+
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 16px 20px 12px;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(#174a5c, #2b6470 62%, #7d6a63);
+  color: #ffffff;
+}
+
+#evening::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(#07161f, #0d2f3f);
+  opacity: calc(0.35 + var(--night) * 0.65);
+  content: '';
+}
+
+.clock {
+  display: flex;
   align-items: center;
-  padding: 10px var(--gutter) 8px;
-  background: var(--paper);
-  box-shadow: 0 -4px 18px rgb(16 40 45 / 0.14);
+  justify-content: space-between;
+}
+
+.clock label {
+  display: grid;
+  line-height: 1.05;
+}
+
+#when {
+  color: #d3e2e6;
+  font-size: 15px;
+}
+
+#time {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 #play {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 50%;
-  background: var(--teal);
-  color: var(--paper);
+  background: rgb(255 255 255 / 0.16);
+  color: #ffffff;
   cursor: pointer;
+  transition: background-color var(--fade), color var(--fade), transform var(--glide);
 }
 
 #play:hover {
-  background: #04454d;
+  background: rgb(255 255 255 / 0.26);
 }
 
-#play:disabled {
-  opacity: 0.4;
-  cursor: default;
+#play:active {
+  transform: scale(0.93);
+}
+
+#play[data-playing='true'] {
+  background: var(--moon);
+  color: var(--ink);
+}
+
+#play svg {
+  grid-area: 1 / 1;
 }
 
 #play path {
   fill: currentColor;
+  transform-origin: center;
+  transition: opacity var(--fade), transform var(--glide);
 }
 
 #play[data-playing='true'] .icon-play,
 #play[data-playing='false'] .icon-pause {
-  display: none;
+  opacity: 0;
+  transform: scale(0.5);
 }
 
-.when {
-  display: grid;
-  line-height: 1.1;
-  white-space: nowrap;
+#evening :focus-visible {
+  outline-color: var(--moon);
 }
 
-.when span {
-  color: var(--quiet);
+#reading {
+  min-height: 72px;
+  margin-top: 6px;
+}
+
+#answer {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+#sentence {
+  margin-top: 3px;
+  color: #d3e2e6;
   font-size: 14px;
-}
-
-#time {
-  font-size: 27px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.key {
-  display: grid;
-  gap: 2px;
-  color: var(--quiet);
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-.key > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.key i {
-  flex: none;
-  width: 28px;
-  height: 10px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #065862, #18868d, #5cb6b6, #a4d9d4);
-}
-
-.key .lost {
-  border: 1px solid rgb(156 34 66 / 0.45);
-  background: rgb(156 34 66 / 0.13);
 }
 
 .track {
   position: relative;
-  grid-column: 1 / -1;
+  margin-top: 2px;
 }
 
-/* The curve shares its scale with the slider, so it is inset by half a thumb. */
-#chart {
+/* The line shares its scale with the slider, so it is inset by half of the slider's thumb. */
+#chart,
+.moon-path {
   display: block;
-  width: calc(100% - var(--thumb));
-  height: 34px;
-  margin: 4px calc(var(--thumb) / 2) 0;
+  width: calc(100% - 28px);
+  height: 72px;
+  margin: 0 14px;
+}
+
+#chart {
   overflow: visible;
 }
 
-#chart * {
+#chart path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
-#chart-fill {
-  fill: rgb(24 134 141 / 0.2);
+#chart-ahead {
+  stroke: var(--moon);
 }
 
-#chart-line {
-  fill: none;
-  stroke: #18868d;
-  stroke-width: 2;
+#chart-behind {
+  stroke: rgb(255 255 255 / 0.4);
 }
 
-#chart-marker {
-  stroke: var(--ink);
-  stroke-width: 2;
+#chart #chart-fill {
+  fill: rgb(255 217 138 / 0.13);
 }
 
+/* The real slider covers the whole line. It is invisible and the moon stands in for its thumb. */
 #slider {
-  display: block;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
   width: 100%;
-  height: 32px;
-  margin: -14px 0 0;
-  background: none;
-  appearance: none;
-  cursor: pointer;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
   touch-action: pan-y;
 }
 
-#slider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--edge);
-}
-
-#slider::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--edge);
+#slider:active {
+  cursor: grabbing;
 }
 
 #slider::-webkit-slider-thumb {
-  width: var(--thumb);
-  height: var(--thumb);
-  margin-top: -12px;
-  border: 4px solid var(--paper);
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 1px 6px rgb(16 40 45 / 0.45);
-  appearance: none;
+  width: 28px;
+  height: 72px;
 }
 
-#slider::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  border: 4px solid var(--paper);
+.moon-path {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+#moon {
+  position: absolute;
+  top: -13px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  will-change: transform;
+}
+
+#moon::before {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 1px 6px rgb(16 40 45 / 0.45);
+  background: var(--moon);
+  box-shadow: 0 0 0 5px rgb(255 217 138 / 0.22), 0 0 26px 6px rgb(255 217 138 / 0.42);
+  content: '';
+  transition: transform var(--glide);
+}
+
+#slider:hover ~ .moon-path #moon::before {
+  transform: scale(1.12);
+}
+
+#slider:active ~ .moon-path #moon::before {
+  transform: scale(1.3);
+}
+
+#slider:focus-visible ~ .moon-path #moon::before {
+  outline: 3px solid #ffffff;
+  outline-offset: 5px;
 }
 
 .ticks {
   display: flex;
-  margin: 0 calc(var(--thumb) / 2);
   justify-content: space-between;
-  color: var(--quiet);
+  margin: 2px 14px 0;
+  color: #d3e2e6;
   font-size: 13px;
   line-height: 1.2;
 }
@@ -513,141 +659,211 @@ fieldset input:focus-visible + span {
   white-space: nowrap;
 }
 
-.results {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-  padding: 20px var(--gutter) 32px;
-}
-
-.results > .message {
-  margin-bottom: -20px;
-}
-
-#answer {
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.18;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-}
-
-#sentence {
-  margin-top: 8px;
-  color: var(--quiet);
-}
-
-.limit {
-  position: relative;
-  margin-top: 14px;
-}
-
-.limit legend {
-  position: absolute;
-  top: -26px;
-  left: 0;
-  padding: 0;
-  color: var(--quiet);
-  font-size: 15px;
-}
-
 h2 {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
 }
 
-.field.small {
-  margin-top: 10px;
-}
-
-.field.small input {
-  height: 42px;
-  padding-left: 14px;
-  font-size: 16px;
-}
-
-table {
-  width: 100%;
-  margin-top: 8px;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-thead th {
-  padding: 6px 0;
-  color: var(--quiet);
-  font-size: 14px;
-  font-weight: 400;
-  text-align: left;
-}
-
-tbody tr {
-  border-top: 1px solid var(--line);
-}
-
-th + th,
-td {
-  width: 96px;
-  text-align: right !important;
-  white-space: nowrap;
-}
-
-tbody th {
+#places {
+  margin: 8px -10px 0;
   padding: 0;
-  font-weight: 600;
-  text-align: left;
+  list-style: none;
+}
+
+#places li {
+  animation: arrive var(--glide);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }
 
 .place {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
   width: 100%;
-  min-height: 46px;
-  padding: 4px 8px 0 0;
+  padding: 11px 10px 8px;
   border: 0;
+  border-radius: 12px;
   background: none;
-  font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   text-align: left;
-  overflow-wrap: anywhere;
   cursor: pointer;
+  transition: background-color var(--fade), opacity var(--glide);
 }
 
 .place:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  background: var(--mist);
 }
 
-td {
+/* While a new pin is worked out the old answers stay, faded, instead of flashing away. */
+[aria-busy='true'] .place {
+  opacity: 0.45;
+}
+
+.place-mark {
+  position: relative;
+  grid-row: span 2;
+  width: 24px;
+  height: 24px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--teal);
+  transition: background-color var(--glide);
+}
+
+/* A tick that folds flat into a dash when the last chance has gone. */
+.place-mark::before,
+.place-mark::after {
+  position: absolute;
+  top: 11px;
+  height: 2.4px;
+  border-radius: 2px;
+  background: #ffffff;
+  content: '';
+  transition: transform var(--glide), background-color var(--glide);
+}
+
+.place-mark::before {
+  left: 6px;
+  width: 6px;
+  transform: translate(0, 2px) rotate(45deg);
+}
+
+.place-mark::after {
+  left: 9px;
+  width: 10px;
+  transform: rotate(-50deg);
+}
+
+[data-tone='gone'] .place-mark {
+  background: #dfe6e7;
+}
+
+[data-tone='gone'] .place-mark::before,
+[data-tone='gone'] .place-mark::after {
+  background: var(--quiet);
+  transform: none;
+}
+
+[data-tone='soon'] .place-mark {
+  background: var(--late);
+}
+
+.place-name {
+  grid-row: span 2;
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition: color var(--glide);
+}
+
+.place-main,
+.place-more {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--glide);
+}
+
+.place-main {
+  font-weight: 600;
+}
+
+.place-more {
+  grid-column: 3;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+[data-tone='gone'] :is(.place-name, .place-main) {
+  color: var(--quiet);
+}
+
+[data-tone='soon'] :is(.place-main, .place-more) {
+  color: var(--late);
+}
+
+/* Sections that open on request. The row grows, so what follows moves smoothly too. */
+.folds {
+  border-top: 1px solid var(--line);
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
   padding: 4px 0 0;
-}
-
-.in .arrive {
-  color: var(--teal);
+  border: 0;
+  background: none;
+  font-size: 17px;
   font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
 
-.leave-by {
-  font-weight: 600;
+.fold::after {
+  width: 9px;
+  height: 9px;
+  margin: -6px 6px 0 auto;
+  border: solid var(--quiet);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(45deg);
+  transition: transform var(--glide);
 }
 
-.out .place,
-.out .leave-by {
+.fold[aria-expanded='true']::after {
+  transform: translateY(4px) rotate(225deg);
+}
+
+#limit-value {
   color: var(--quiet);
   font-weight: 400;
 }
 
-.out .arrive {
-  color: var(--lacquer);
+.fold-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  border-bottom: 1px solid var(--line);
+  transition: grid-template-rows var(--glide);
+}
+
+.fold-body[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.fold-body > div {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--fade), visibility var(--glide);
+}
+
+.fold-body[data-open='true'] > div {
+  visibility: visible;
+  opacity: 1;
+}
+
+.fold-body .choice {
+  margin: 2px 0 16px;
 }
 
 .hint {
-  margin-top: 4px;
   color: var(--quiet);
   font-size: 15px;
 }
 
 #buses {
-  margin: 10px 0 4px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -657,8 +873,7 @@ td {
   grid-template-columns: minmax(58px, auto) minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
-  padding: 11px 0 9px;
-  border-top: 1px solid var(--line);
+  padding: 10px 0 8px;
 }
 
 #buses .bus-none {
@@ -666,12 +881,16 @@ td {
   color: var(--quiet);
 }
 
+#more-buses {
+  margin-bottom: 12px;
+}
+
 .bus-route {
   max-width: 104px;
   padding: 4px 8px 1px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--ink);
-  color: var(--paper);
+  color: #ffffff;
   font-weight: 700;
   line-height: 1.3;
   text-align: center;
@@ -703,12 +922,36 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
-.source {
-  padding: 14px 16px 12px;
-  border-radius: 10px;
-  background: var(--mist);
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   color: var(--quiet);
-  font-size: 15px;
+  font-size: 14px;
+}
+
+.key > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.key i {
+  width: 30px;
+  height: 10px;
+  margin-top: -3px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #065862, #18868d, #5cb6b6, #a4d9d4);
+}
+
+.key .lost {
+  background: #d3dbde;
+}
+
+.source {
+  margin-top: -8px;
+  color: var(--quiet);
+  font-size: 14px;
 }
 
 .source strong {
@@ -717,13 +960,23 @@ td {
 }
 
 /* The map's own stylesheet loads later, so these need the extra weight of the id. */
+#map .maplibregl-popup {
+  animation: appear var(--fade);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 #map .maplibregl-popup-content {
-  padding: 9px 12px 7px;
-  border-radius: 8px;
+  padding: 10px 14px 8px;
+  border-radius: 12px;
   background: var(--ink);
-  color: var(--paper);
+  color: #ffffff;
   font: 500 15px/1.3 'Anek Latin Variable', system-ui, sans-serif;
-  box-shadow: 0 6px 18px rgb(16 40 45 / 0.3);
+  box-shadow: 0 8px 24px rgb(13 47 63 / 0.35);
 }
 
 #map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
@@ -734,14 +987,22 @@ td {
   border-bottom-color: var(--ink);
 }
 
+#map .maplibregl-ctrl-top-right {
+  top: 164px;
+}
+
+#map .maplibregl-ctrl-bottom-right {
+  bottom: var(--peek);
+}
+
 #map .maplibregl-ctrl-group {
-  border-radius: 9px;
-  box-shadow: 0 1px 6px rgb(16 40 45 / 0.25);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgb(13 47 63 / 0.2);
 }
 
 #map .maplibregl-ctrl-group button {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
 }
 
 #map .maplibregl-ctrl-attrib {
@@ -751,17 +1012,44 @@ td {
 }
 
 dialog {
-  width: min(660px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 24px));
   max-height: 88svh;
-  padding: 24px;
+  padding: 26px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 22px;
   background: var(--paper);
   color: var(--ink);
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity var(--fade), transform var(--glide), overlay var(--glide) allow-discrete,
+    display var(--glide) allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: none;
 }
 
 dialog::backdrop {
-  background: rgb(16 40 45 / 0.5);
+  background: rgb(7 22 31 / 0.55);
+  opacity: 0;
+  transition: opacity var(--fade), overlay var(--glide) allow-discrete,
+    display var(--glide) allow-discrete;
+}
+
+dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 dialog h3 {
@@ -794,138 +1082,164 @@ dialog li {
   font-size: 26px;
 }
 
-/* Wider screens, and phones held sideways: the map fills the page beside the answers. */
-@media (min-width: 600px) and (max-height: 520px), (min-width: 860px) {
-  #app {
-    grid-template-columns: 300px minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    padding-bottom: 0;
-    height: 100vh;
-    height: 100svh;
+/* Wide screens, and phones held sideways: one card beside the map. */
+@media (min-width: 860px), (min-width: 600px) and (max-height: 520px) {
+  html {
+    scroll-padding: 0;
   }
 
-  h1 {
-    gap: 5px;
-    font-size: 17px;
+  #panel {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    width: 300px;
+    background: var(--paper);
+    box-shadow: 0 0 30px rgb(13 47 63 / 0.18);
   }
 
-  .top,
-  .ask,
-  .results {
-    grid-column: 1;
-    border-right: 1px solid var(--line);
-  }
-
-  .results {
-    align-content: start;
-    overflow-y: auto;
-  }
-
-  .stage {
-    grid-row: 1 / -1;
-    grid-column: 2;
-    height: auto;
-    min-height: 0;
-  }
-
-  .evening {
+  #ask,
+  #ask:focus-within {
     position: relative;
-    grid-row: 1 / -1;
-    grid-column: 2;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    align-self: end;
-    margin: 0 12px 12px;
-    padding: 10px 16px 8px;
-    border-radius: 14px;
-    box-shadow: 0 6px 24px rgb(16 40 45 / 0.2);
+    z-index: 6;
+    border-radius: 0;
+    box-shadow: none;
   }
 
-  .key {
-    justify-self: end;
+  #sheet {
+    flex: 1;
+    align-content: start;
+    min-height: 0;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0;
+    box-shadow: none;
+    scrollbar-width: thin;
+    scrollbar-color: #c4d0d2 transparent;
   }
 
-  .quiet {
-    white-space: nowrap;
+  .notice {
+    top: 12px;
+    left: 312px;
   }
 
-  #chart {
-    height: 26px;
+  #map .maplibregl-ctrl-top-right {
+    top: 0;
   }
 
-  /* Keeps the map credits clear of the timeline. */
   #map .maplibregl-ctrl-bottom-right {
-    bottom: 164px;
+    bottom: 0;
+  }
+}
+
+/* Sideways phones are too short for the panel, so the evening sits over the map. */
+@media (min-width: 600px) and (max-width: 859px) and (max-height: 520px) {
+  #ask {
+    gap: 6px;
+    padding-bottom: 12px;
+  }
+
+  #evening {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    top: auto;
+    left: 312px;
+    margin: 0;
+    padding: 8px 16px;
+    border-radius: 18px;
+  }
+
+  .clock label {
+    display: block;
+  }
+
+  #time {
+    font-size: 24px;
+  }
+
+  #play {
+    width: 40px;
+    height: 40px;
+  }
+
+  #reading {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  #answer {
+    font-size: 16px;
+  }
+
+  #sentence {
+    display: none;
+  }
+
+  #map .maplibregl-ctrl-bottom-right {
+    bottom: 196px;
   }
 }
 
 @media (min-width: 860px) {
   :root {
-    --gutter: 28px;
+    --gutter: 22px;
   }
 
-  #app {
-    grid-template-columns: 432px minmax(0, 1fr);
+  #panel {
+    top: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: 404px;
+    overflow: hidden;
+    border-radius: 24px;
+    box-shadow: 0 14px 50px rgb(13 47 63 / 0.26);
   }
 
-  .top {
-    padding-top: 20px;
-    padding-bottom: 12px;
+  #ask {
+    gap: 10px;
+    padding-top: 14px;
+    padding-bottom: 16px;
   }
 
   h1 {
-    font-size: 23px;
+    font-size: 21px;
   }
 
-  #chart {
-    height: 34px;
-  }
-
-  .ask {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .results {
-    padding-top: 24px;
-  }
-
-  #answer {
-    font-size: 31px;
-  }
-
-  .evening {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    gap: 4px 20px;
-    align-items: center;
-    width: calc(100% - 48px);
-    max-width: 980px;
-    justify-self: center;
-    margin-bottom: 24px;
-    padding: 14px 22px 12px;
-  }
-
-  #play {
-    width: 52px;
-    height: 52px;
+  #evening {
+    padding: 18px 24px 14px;
+    border-radius: 0;
   }
 
   #time {
-    display: inline-block;
-    min-width: 128px;
-    font-size: 34px;
+    font-size: 44px;
   }
 
-  .track {
-    grid-row: 1;
-    grid-column: 3;
+  #play {
+    width: 54px;
+    height: 54px;
   }
 
-  .key {
-    grid-row: 1;
-    grid-column: 4;
+  #answer {
+    font-size: 21px;
   }
 
-  #map .maplibregl-ctrl-bottom-right {
-    bottom: 126px;
+  .notice {
+    top: 16px;
+    left: 436px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
   }
 }

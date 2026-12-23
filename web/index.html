@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="origin" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#0d2f3f" />
     <meta
       name="description"
       content="Check how far Chennai's MTC buses can still take you tonight, and when you need to leave to get home."
@@ -14,119 +14,129 @@
   </head>
   <body>
     <main id="app" aria-busy="true">
-      <header class="top">
-        <h1>
-          <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
-            <path class="mark-pin" d="M14 27s10-10.200 10-16.500a10 10 0 0 0-20 0C4 16.800 14 27 14 27z" />
-            <path class="mark-moon" d="M17.800 13.100a5 5 0 0 1-6.400-6.500 5 5 0 1 0 6.400 6.500z" />
-          </svg>
-          Last Bus Home
-        </h1>
-        <button id="open-info" class="quiet" type="button">About the data</button>
-      </header>
-
-      <div class="ask">
-        <form id="options">
-          <fieldset class="modes">
-            <legend class="hidden">What do you want to know?</legend>
-            <label><input type="radio" name="mode" value="leave" checked /><span>Leave from here</span></label>
-            <label><input type="radio" name="mode" value="home" /><span>Get me home</span></label>
-          </fieldset>
-        </form>
-        <div class="field">
-          <label id="from-label" for="from">Leaving from</label>
-          <input id="from" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
-            aria-autocomplete="list" aria-expanded="false" aria-controls="from-list" placeholder="Search for a stop or area" disabled />
-          <button id="locate" type="button" aria-label="Use my location" title="Use my location">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <circle cx="12" cy="12" r="6.500" /><circle class="solid" cx="12" cy="12" r="2.500" />
-              <path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22" />
-            </svg>
-          </button>
-          <ul id="from-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
-        </div>
-        <p id="from-message" class="message" role="status" hidden></p>
-      </div>
-
       <div class="stage">
         <div id="map"></div>
-        <p id="notice" class="notice" role="status" hidden></p>
         <button id="pin" type="button" aria-label="Pin. Use the arrow keys to move it." hidden>
           <svg viewBox="0 0 36 46" width="36" height="46" aria-hidden="true">
             <path d="M18 44S33 28.500 33 17.500a15 15 0 0 0-30 0C3 28.500 18 44 18 44Z" />
-            <circle cx="18" cy="17.500" r="5.500" />
+            <circle cx="18" cy="17.500" r="6" />
           </svg>
         </button>
       </div>
+      <p id="notice" class="notice" role="status" hidden></p>
 
-      <section id="evening" class="evening" aria-label="Time of departure">
-        <button id="play" type="button" aria-label="Play the evening" data-playing="false" disabled>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path class="icon-play" d="M8 5v14l11-7z" />
-            <path class="icon-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" />
-          </svg>
-        </button>
-        <label class="when" for="slider"><span>Leave at</span> <b id="time">8:00 pm</b></label>
-        <div class="key">
-          <span class="key-ramp"><i></i><span id="legend-end">Within 90 min</span></span>
-          <span><i class="lost"></i>Lost since 8 pm</span>
-        </div>
-        <div class="track">
-          <svg id="chart" viewBox="0 0 480 60" preserveAspectRatio="none" role="img" aria-label="Area in reach against departure time">
-            
-            <path id="chart-fill" />
-            <path id="chart-line" />
-            <line id="chart-marker" y1="0" y2="60" x1="0" x2="0" />
-          </svg>
-          <input id="slider" type="range" min="0" max="48" step="1" value="0" disabled />
-          <div class="ticks" aria-hidden="true">
-            <span>8 pm</span><span>9 pm</span><span>10 pm</span><span>11 pm</span><span>12 am</span>
+      <div id="panel">
+        <div id="ask">
+          <header class="top">
+            <h1>
+              <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+                <path class="mark-pin" d="M14 27s10-10.200 10-16.500a10 10 0 0 0-20 0C4 16.800 14 27 14 27z" />
+                <path class="mark-moon" d="M17.800 13.100a5 5 0 0 1-6.400-6.500 5 5 0 1 0 6.400 6.500z" />
+              </svg>
+              Last Bus Home
+            </h1>
+            <button id="open-info" class="quiet" type="button">About</button>
+          </header>
+          <form id="options">
+            <fieldset class="choice">
+              <legend class="hidden">What do you want to know?</legend>
+              <label><input type="radio" name="mode" value="leave" checked /><span>Leave from here</span></label>
+              <label><input type="radio" name="mode" value="home" /><span>Get me home</span></label>
+            </fieldset>
+          </form>
+          <div class="field">
+            <label id="from-label" for="from">Leaving from</label>
+            <input id="from" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+              aria-autocomplete="list" aria-expanded="false" aria-controls="from-list" placeholder="Search for a stop or area" disabled />
+            <button id="locate" type="button" aria-label="Use my location" title="Use my location">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.500" /><circle class="solid" cx="12" cy="12" r="2.500" />
+                <path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22" />
+              </svg>
+            </button>
+            <ul id="from-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
           </div>
-        </div>
-      </section>
-
-      <div class="results">
-        <p id="status" class="message" role="status">Loading the timetable</p>
-        <div id="reading" aria-live="polite">
-          <p id="answer">Search for where you are, or move the pin.</p>
-          <p id="sentence"></p>
+          <p id="from-message" class="message" role="status" hidden></p>
         </div>
 
-        <fieldset class="limit" form="options">
-          <legend>Longest trip you would make</legend>
-          <label><input type="radio" name="max" value="3600" form="options" /><span>60 min</span></label>
-          <label><input type="radio" name="max" value="5400" form="options" checked /><span>90 min</span></label>
-          <label><input type="radio" name="max" value="7200" form="options" /><span>120 min</span></label>
-        </fieldset>
+        <div id="sheet">
+          <section id="evening" aria-label="Time of departure">
+            <div class="clock">
+              <label for="slider"><span id="when">Leave at</span> <b id="time">8:00 pm</b></label>
+              <button id="play" type="button" aria-label="Play the evening" data-playing="false" disabled>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path class="icon-play" d="M8 5v14l11-7z" />
+                  <path class="icon-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" />
+                </svg>
+              </button>
+            </div>
+            <div id="reading" aria-live="polite">
+              <p id="answer">Finding your buses</p>
+              <p id="sentence"></p>
+            </div>
+            <div class="track">
+              <svg id="chart" viewBox="0 0 480 72" preserveAspectRatio="none" role="img" aria-label="Area in reach against departure time">
+                <defs>
+                  <clipPath id="clip-past"><rect id="chart-past" height="72" width="0" /></clipPath>
+                  <clipPath id="clip-future"><rect id="chart-future" height="72" width="480" /></clipPath>
+                </defs>
+                <path id="chart-fill" clip-path="url(#clip-future)" />
+                <path id="chart-behind" clip-path="url(#clip-past)" />
+                <path id="chart-ahead" clip-path="url(#clip-future)" />
+              </svg>
+              <input id="slider" type="range" min="0" max="48" step="1" value="0" disabled />
+              <div class="moon-path" aria-hidden="true"><i id="moon"></i></div>
+              <div class="ticks" aria-hidden="true">
+                <span>8 pm</span><span>9 pm</span><span>10 pm</span><span>11 pm</span><span>12 am</span>
+              </div>
+            </div>
+          </section>
 
-        <section id="places-section" aria-labelledby="places-heading">
-          <h2 id="places-heading">Can I still get to</h2>
-          <div class="field small">
-            <label class="hidden" for="add-place">Check another place</label>
-            <input id="add-place" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
-              aria-autocomplete="list" aria-expanded="false" aria-controls="add-place-list" placeholder="Check another place" disabled />
-            <ul id="add-place-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
+          <p id="status" class="message" role="status"></p>
+
+          <section id="places-section" aria-labelledby="places-heading">
+            <h2 id="places-heading">Can I still get to</h2>
+            <ul id="places"></ul>
+            <div class="field small">
+              <label class="hidden" for="add-place">Check another place</label>
+              <input id="add-place" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                aria-autocomplete="list" aria-expanded="false" aria-controls="add-place-list" placeholder="Check another place" disabled />
+              <ul id="add-place-list" class="options upward" role="listbox" aria-label="Matching places" hidden></ul>
+            </div>
+          </section>
+
+          <div class="folds">
+            <h2><button id="buses-heading" class="fold" type="button" aria-controls="buses-body">Last buses from here</button></h2>
+            <div id="buses-body" class="fold-body">
+              <div>
+                <p class="hint">The final bus on each route that you can still walk to in time. The timetable here ends at about 2 am, and some routes run on after that.</p>
+                <ol id="buses"></ol>
+                <button id="more-buses" class="quiet" type="button" hidden></button>
+              </div>
+            </div>
+            <h2><button id="limit-heading" class="fold" type="button" aria-controls="limit-body">Longest trip <span id="limit-value">90 min</span></button></h2>
+            <div id="limit-body" class="fold-body">
+              <div>
+                <fieldset class="choice three" form="options">
+                  <legend class="hidden">Longest trip you would make</legend>
+                  <label><input type="radio" name="max" value="3600" form="options" /><span>60 min</span></label>
+                  <label><input type="radio" name="max" value="5400" form="options" checked /><span>90 min</span></label>
+                  <label><input type="radio" name="max" value="7200" form="options" /><span>120 min</span></label>
+                </fieldset>
+              </div>
+            </div>
           </div>
-          <table>
-            <thead>
-              <tr><th scope="col">Place</th><th id="places-arrive" scope="col">Arrive</th><th scope="col">Last chance</th></tr>
-            </thead>
-            <tbody id="places"></tbody>
-          </table>
-        </section>
 
-        <section aria-labelledby="buses-heading">
-          <h2 id="buses-heading">Last buses from here</h2>
-          <p class="hint">The final bus on each route that you can still walk to in time, next to go first. The timetable here ends at about 2 am, and some routes run on after that.</p>
-          <ol id="buses"></ol>
-          <button id="more-buses" class="quiet" type="button" hidden></button>
-        </section>
-
-        <p class="source">
-          <strong>Check before you rely on this.</strong> Times come from a scheduled timetable,
-          collected April 2026 by a community project. They are not live and have not been checked
-          against running buses. This is an independent project, not an MTC service.
-        </p>
+          <div class="key">
+            <span><i></i><span id="legend-end">Within 90 min</span></span>
+            <span><i class="lost"></i>Lost since 8 pm</span>
+          </div>
+          <p class="source">
+            <strong>Check before you rely on this.</strong> Times come from a scheduled timetable,
+            collected April 2026 by a community project. They are not live and have not been checked
+            against running buses. This is an independent project, not an MTC service.
+          </p>
+        </div>
       </div>
     </main>
 
@@ -144,7 +154,7 @@
         <li>You walk up to 10 minutes from the pin to a stop, ride and change MTC buses, then walk up to 10 minutes from any stop you reach. The whole trip fits in the limit you choose.</li>
         <li>You are at a stop at least 1 minute before a bus leaves. You can change to another stop up to 5 minutes away on foot.</li>
         <li>Walking is 4.5 km/h along a path 1.3 times the straight line.</li>
-        <li>"Last chance" is the latest departure, checked every 5 minutes from 8 pm to 12 am, that still works within your limit. For an area such as Adyar it means any stop within about 450 m of its centre.</li>
+        <li>"Leave by" is the latest departure, checked every 5 minutes from 8 pm to 12 am, that still works within your limit. For an area such as Adyar it means any stop within about 450 m of its centre.</li>
         <li>"Get me home" turns this around. The pin is home, and the map shows where you could set off at the chosen time and still be home within the limit.</li>
         <li>Dots are real stops. The shaded area is an estimate: a walking circle around each stop you reach, measured on a 100 m grid. It can cover water or land you cannot cross.</li>
         <li>The percentage compares shaded area with 8:00 pm from the same pin. It can rise when a bus falls just inside the limit.</li>

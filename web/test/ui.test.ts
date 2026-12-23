@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { rampColour } from '../src/engine/colour.ts';
 import { canCatch, lastBuses } from '../src/engine/lastBuses.ts';
 import type { Timetable } from '../src/engine/types.ts';
-import { clock, detail, headline, type Reading } from '../src/ui/format.ts';
-import { DEFAULT_VIEW, readLink, writeLink } from '../src/ui/link.ts';
+import { clock, detail, headline, outlook, type Reading } from '../src/ui/format.ts';
+import { createCurve } from '../src/ui/curve.ts';
+import { DEFAULT_VIEW, readLink, stepNow, writeLink } from '../src/ui/link.ts';
 import { connectionsOf, footpathsOf } from './toy.ts';
 
 describe('clock', () => {
@@ -15,15 +16,21 @@ describe('clock', () => {
 });
 
 describe('link', () => {
+  const noon = new Date('2026-12-24T06:30:00Z');
+  const late = new Date('2026-12-24T17:00:00Z');
   it('survives a round trip', () => {
     const view = { lat: 12.9249, lon: 80.1166, mode: 'home' as const, maxTravel: 7200, step: 48 };
-    expect(readLink(writeLink(view))).toEqual(view);
+    expect(readLink(writeLink(view), late)).toEqual(view);
   });
 
   it.each(['', '#', '#lat=13', '#lat=1e1&lon=80.2', '#lat=13&lon=-80.2', '#time=20:03&max=91'])(
     'ignores what it cannot use: %s',
-    (hash) => expect(readLink(hash)).toEqual(DEFAULT_VIEW),
+    (hash) => expect(readLink(hash, noon)).toEqual(DEFAULT_VIEW),
   );
+  it('opens at the present time unless the link gives one', () => {
+    expect(readLink('', late).step).toBe(30);
+    expect(readLink('#time=20:00', late).step).toBe(0);
+  });
 });
 
 describe('headline', () => {
@@ -32,16 +39,16 @@ describe('headline', () => {
     now: { stops: 50, areaKm2: 25 }, baseline: { stops: 100, areaKm2: 100 },
   };
   it('compares the area with 8 pm', () => {
-    expect(headline(reading)).toBe('At 10:30 pm you can reach 25% of the area you could at 8 pm.');
+    expect(headline(reading)).toBe('You can still reach 25% of the area you could at 8 pm.');
     expect(headline({ ...reading, mode: 'home' })).toContain('get home from 25% of the area');
   });
   it('gives stops, area and limit underneath', () => {
-    expect(detail(reading)).toBe('50 stops and 25 km² within 90 minutes, walking included.');
+    expect(detail(reading)).toBe('50 stops, 25 km², within 90 minutes including walking.');
   });
   it('says when no bus helps', () => {
     const stuck = { ...reading, now: { stops: 4, areaKm2: 2 } };
     expect(headline(stuck)).toContain('no bus to catch from here');
-    expect(headline({ ...stuck, mode: 'home' })).toContain('no bus gets you home');
+    expect(headline({ ...stuck, mode: 'home' })).toBe('No bus gets you home.');
   });
   it('gives the area when a share would mean nothing', () => {
     expect(headline({ ...reading, baseline: { stops: 0, areaKm2: 0 } })).toContain('25 km²');
@@ -50,6 +57,48 @@ describe('headline', () => {
   it('does not call more than 8 pm a loss', () => {
     expect(headline({ ...reading, now: { stops: 120, areaKm2: 110 } })).toContain('a little more');
   });
+});
+
+describe('outlook', () => {
+  const at = (step: number, reachable: boolean, ...steps: number[]) =>
+    outlook(step, reachable, steps, reachable ? 81_000 : undefined, 5400);
+  it('says when to leave, and warns in the last half hour', () => {
+    expect(at(0, true, 39)).toEqual({ tone: 'good', main: 'Leave by 11:15 pm', more: 'Arrive 10:30 pm' });
+    expect(at(33, true, 39)).toMatchObject({ tone: 'soon', more: '30 minutes left' });
+    expect(at(39, true, 39)).toMatchObject({ tone: 'soon', more: 'Last chance now' });
+  });
+  it('separates too late, a gap in service and never', () => {
+    expect(at(40, false, 39)).toMatchObject({ main: 'Too late', more: 'Last chance was 11:15 pm' });
+    expect(at(30, false, 29, 32, 39)).toMatchObject({
+      main: 'Not right now', more: 'Next chance 10:40 pm',
+    });
+    expect(at(30, false).main).toBe('Out of range');
+  });
+  it('does not promise a last time beyond the slider', () => {
+    expect(at(48, true, 48)).toEqual({ tone: 'good', main: 'Arrive 10:30 pm', more: 'Runs past midnight' });
+  });
+});
+
+describe('curve', () => {
+  const heights = [10, 4, 4, 9, 2];
+  it('passes through every value and never beyond its neighbours', () => {
+    const curve = createCurve(heights);
+    heights.forEach((height, i) => expect(curve.at(i)).toBeCloseTo(height));
+    for (let i = 0; i < heights.length - 1; i++) {
+      const [low, high] = [heights[i], heights[i + 1]].sort((a, b) => a - b);
+      for (let t = 0; t <= 1; t += 0.05) {
+        expect(curve.at(i + t)).toBeGreaterThanOrEqual(low - 1e-9);
+        expect(curve.at(i + t)).toBeLessThanOrEqual(high + 1e-9);
+      }
+    }
+  });
+});
+
+describe('stepNow', () => {
+  it.each([
+    ['2026-12-24T14:29:00Z', 0], ['2026-12-24T14:31:00Z', 1], ['2026-12-24T17:00:00Z', 30],
+    ['2026-12-24T18:29:00Z', 48], ['2026-12-24T18:31:00Z', 0], ['2026-12-24T06:00:00Z', 0],
+  ])('%s is step %i in Chennai', (now, step) => expect(stepNow(new Date(now))).toBe(step));
 });
 
 describe('lastBuses', () => {
