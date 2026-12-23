@@ -6,11 +6,12 @@ It shows how the scheduled MTC bus network winds down in the evening. It is not 
 
 ## What it does
 
-- Shades everywhere you can get to within 60, 90 or 120 minutes, coloured by travel time, with what you have lost since 8 pm in grey.
+- Shades everywhere you can get to within 60, 90 or 120 minutes, coloured by travel time, with what you have lost since 8 pm in faint red.
+- Answers "can I still get to T. Nagar?" for familiar areas and any stop you search for, with the arrival time and the last departure that works.
 - States the stops, area and share of your 8 pm reach at each moment, with a chart for the whole evening.
 - "Get me home" turns it around: where could you set off from and still make it back to the pin?
 - Lists the last scheduled bus of each route near the pin.
-- Runs entirely in the browser. The pin's coordinates never leave your device.
+- Runs entirely in the browser. Your location and searches never leave your device.
 
 ## Run it
 
@@ -48,4 +49,4 @@ The timetable comes from [UngalSoththu / ChennaiGTFS](https://github.com/ungalso
 - **Code:** MIT, see [LICENSE](LICENSE).
 - **Timetable:** not covered by that licence. Upstream states ODbL/PDDL in its README and MIT in its LICENSE file, and MTC has published no terms that we found. This repository contains no feed data; the build downloads it. Read D17 in [docs/DECISIONS.md](docs/DECISIONS.md) before publishing the built site.
 - **Map:** © OpenStreetMap contributors (ODbL), OpenMapTiles schema, tiles by [OpenFreeMap](https://openfreemap.org).
-- **Fonts:** Barlow, SIL Open Font License.
+- **Fonts:** Anek Latin, SIL Open Font License.
