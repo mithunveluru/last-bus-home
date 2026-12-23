@@ -1,0 +1,60 @@
+# DECISIONS
+
+Append new decisions at the bottom. Format: ID, date, decision, reason, what would change it.
+
+## D1. Static client-side app, no backend
+Reason: the 8 pm onward timetable is small (about 156 thousand stop-time events), CSA is fast, and a pin should never leave the device. Free static hosting. Change if: timetable window grows past a few MB, or street-network walking needs server routing.
+
+## D2. Connection Scan Algorithm, not RAPTOR, not OpenTripPlanner/R5
+Reason: earliest-arrival reachability needs one simple pass over sorted connections; easy to test against a reference; runs in a Worker. RAPTOR or R5 add complexity and a server without helping a reachability picture. Change if: we add multi-criteria (fewer transfers, fares).
+
+## D3. MTC bus only in v1
+Reason: CMRL calendar ends 2021-12-31; SRR is one daily pattern per service. Mixing them would overstate certainty. Change if: a current CMRL or suburban timetable with real dates appears.
+
+## D4. Headline mode is "Leave from here" (forward); "Get me home" (reverse) is M6
+Reason: forward scan is the simplest correct core and delivers the shrinking-map effect. Reverse mode is closer to the name "last bus home" and reuses the engine on time-reversed data. Change if: user testing shows the reverse mode is the only one people understand.
+
+## D5. Walking is straight-line x 1.3 at 4.5 km/h
+Reason: no street graph in v1. State the limit in the UI. Change if: OSM extract added (stretch).
+
+## D6. Time window 20:00 to 26:00 service time in the shipped data
+Reason: slider is 20:00 to 24:00, and trips run past midnight with times above 24:00. Change if: slider range is extended earlier (rebuild with an earlier start; data grows).
+
+## D7. Tool stack: Python pipeline, TypeScript web, MapLibre GL JS, Vite
+Reason: matches the data work in Python and keeps the app static. Basemap source is open: verify terms (candidates: OpenFreeMap, self-hosted Protomaps PMTiles). Do not use the public OSM tile servers for production traffic.
+
+## D8. Licence handling
+Reason: upstream states ODbL/PDDL but its repo sidebar says MIT; MTC is the original source. We attribute both and publish derived data under ODbL. Revisit before launch. See D17.
+
+## D9. Flag, do not drop, suspicious hops
+Reason: dropping hops silently would create false gaps in the reachable area. Count and report them. Revisit after M1 inspection.
+
+## D10. Trips coded 00:00 to 02:00 are added to the evening at +24 h (2026-12-23)
+The feed codes most buses after midnight as 00:xx on a new service day: 4,574 stop times before 02:00, against 1,904 coded past 24:00, with no overlap between the two sets. A window of 20:00 to 26:00 on one service day would drop them and make the network look dead after midnight. The timetable is the same every day, so the next day's early trips are the ones that run. No time is wrapped. MTC-HSC trips do not run on Sundays, so a Saturday night is slightly overstated. Change if: the feed gains real weekday patterns.
+
+## D11. Skip mid-trip visits a bus could not have made (2026-12-23)
+Refines D9. Some trips, mostly on 77-series routes, list "Thomas Munro Statue" (MTC-5677) between stops about 9 km away, so riders would jump across the city in a few minutes. Other routes use the same stop with sensible times, so the likely fault is a wrong stop id on those trips, not a wrong position. A mid-trip visit is skipped when it adds more than 5 km compared with going straight on, and the two hops together exceed 50 km/h in a straight line after allowing 60 s for times rounded to the minute. The trip itself continues. If neighbouring visits both look wrong, only the larger detour is skipped. On the pinned feed the rule touches this stop and one afternoon visit to Manamathi Koot Road that is listed out of order. A test checks that no other stop is affected, and build/quality.json has the count. A first version looked at each hop alone and missed an evening trip that overstated reach by up to 29% for nearby pins. All other fast and slow hops are flagged and kept. Change if: upstream fixes the trips.
+
+## D12. Keep the 59 stops outside the city box (2026-12-23)
+They form continuous route ends at places such as Walajabad, Uthukkottai, Perambakkam and Sunguvarchatram, which MTC trips serve. None is a stray point. The map limits how far you can pan instead.
+
+## D13. meta.json carries the feed date, not a build date (2026-12-23)
+A wall-clock date would break byte-identical output (P9).
+
+## D14. Binary files are shipped gzipped (2026-12-23)
+Many static hosts do not compress unknown binary types. Shipping .gz cuts the timetable from about 3 MB to under 1 MB. The browser unpacks it with DecompressionStream and copes with hosts that already unpacked it.
+
+## D15. Boarding rules made exact (2026-12-23)
+The 60 s buffer applies to every boarding, including the first, as E3 is written. In "Get me home" the same rule holds in real time, so the reversed scan applies the buffer on alighting. The transfer limit is 300 s, which is 288 m rather than the rounded 290 m.
+
+## D16. Smaller product choices (2026-12-23)
+The percentage compares area, not stops, because area is what the map shows. The raster uses 100 m cells: against a 25 m grid the area is within 0.3% above 2 km2, and about 1% off on the smallest areas. Playback never starts by itself, for anyone. "Get me home" adds mode=home to the shared link. A list of last buses near the pin was added. It ends where the timetable does, at about 02:00, and says that some routes run on. It needs route and trip end names in the data. Browser tests live in web/e2e beside the package they need.
+
+## D17. Licence position (2026-12-23)
+What upstream publishes at the pinned commit: the README says the compiled data is under "ODbL / PDDL", which are two different licences with different duties. The LICENSE file is MIT and speaks only of software. MTC, whose app was the source, has published no licence that we found. So the terms for the timetable are not settled. This repository therefore contains neither the feed nor files derived from it; the build downloads the feed from upstream. Hosting the site does distribute derived data, so attribute the source, treat the derived files as ODbL, and ask the maintainers before a public launch. The MIT licence here covers our source code only.
+
+## D18. Basemap: OpenFreeMap (2026-12-23)
+Its terms (last updated 2026-12-19, read 2026-12-23) allow use in websites, free and without a key, with no availability promise. Attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap is shown on the map. The style is our own. The tile host can see which area is viewed, though not the pin. Tests use a stub and never call the service. Change if: traffic or uptime needs justify hosting Protomaps tiles.
+
+## D19. Dependencies (2026-12-23)
+Runtime: maplibre-gl (BSD-3-Clause) for the map; @fontsource/barlow and @fontsource/barlow-condensed (OFL-1.1) so that no font host sees visitors. Build and test: vite, vitest, eslint, typescript-eslint, @eslint/js, @types/node (MIT); typescript, @playwright/test (Apache-2.0); @axe-core/playwright (MPL-2.0) for accessibility checks. Pipeline: numpy, pandas (BSD-3-Clause); pytest, ruff (MIT). Lighthouse (Apache-2.0) is fetched only when `make lighthouse` runs.
