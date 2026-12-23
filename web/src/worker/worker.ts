@@ -70,10 +70,10 @@ function createSession(timetable: Timetable) {
 
   async function sweep(id: number, trip: Trip, baseline: Snapshot) {
     const stats = [baseline.stats];
-    const lastStep = new Int8Array(lat.length).fill(-1);
+    const reached = new Uint8Array(STEP_COUNT * lat.length);
     const note = (travel: Float64Array, step: number) =>
       travel.forEach((used, stop) => {
-        if (used !== Infinity) lastStep[stop] = step;
+        if (used !== Infinity) reached[step * lat.length + stop] = 1;
       });
     note(baseline.travel, 0);
     for (let step = 1; step < STEP_COUNT; step++) {
@@ -84,7 +84,7 @@ function createSession(timetable: Timetable) {
       await new Promise((resume) => setTimeout(resume, 0));
       if (current?.id !== id) return;
     }
-    send({ type: 'sweep', id, stats, lastStep });
+    send({ type: 'sweep', id, stats, reached }, [reached.buffer]);
   }
 
   send({

@@ -16,7 +16,9 @@ export const DEFAULT_VIEW: View = {
   step: 0,
 };
 
-/** The map does not pan outside this box, and links that point outside it are ignored. */
+const IST_MIN = 330;
+
+/** The pin stays in this box, and links that point outside it are ignored. */
 export const REGION = { west: 79.6, south: 12.4, east: 80.7, north: 13.7 };
 
 const decimal = (text: string | null) =>
@@ -35,10 +37,17 @@ export function writeLink(view: View): string {
   );
 }
 
+/** The next slider step in Chennai, wherever the browser is, or 8 pm outside the evening. */
+export function stepNow(now: Date): number {
+  const minutes = (now.getTime() / 60_000 + IST_MIN) % (24 * 60);
+  const step = Math.ceil((minutes - departureAt(0) / 60) / 5);
+  return step > 0 ? step : 0;
+}
+
 /** Reads a shared link. Each part that is missing or invalid falls back to the default. */
-export function readLink(hash: string): View {
+export function readLink(hash: string, now: Date): View {
   const parts = new URLSearchParams(hash.replace(/^#/, ''));
-  const view = { ...DEFAULT_VIEW };
+  const view = { ...DEFAULT_VIEW, step: parts.has('time') ? 0 : stepNow(now) };
   const lat = decimal(parts.get('lat'));
   const lon = decimal(parts.get('lon'));
   if (lat >= REGION.south && lat <= REGION.north && lon >= REGION.west && lon <= REGION.east) {

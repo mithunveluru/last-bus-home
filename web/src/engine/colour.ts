@@ -10,9 +10,9 @@ export const RAMP: readonly Rgb[] = [
   [164, 217, 212],
 ];
 const REACHED_ALPHA = 225;
-/** Faint lacquer red for places reachable at 8 pm but not now. */
-const LOST: Rgb = [156, 34, 66];
-const LOST_ALPHA = 34;
+/** Faint slate for places reachable at 8 pm but not now. */
+const LOST: Rgb = [70, 92, 104];
+const LOST_ALPHA = 36;
 
 export function rampColour(share: number): Rgb {
   const position = Math.min(Math.max(share, 0), 1) * (RAMP.length - 1);

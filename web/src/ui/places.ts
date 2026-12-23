@@ -18,7 +18,7 @@ const LANDMARK_RADIUS_M = 450;
 const TOO_NEAR_M = 1500;
 /** Beyond this the nearest stop says little about where the pin is. */
 const NEAR_M = 800;
-const LISTED = 8;
+const LISTED = 6;
 const RESULTS = 7;
 
 /** Familiar places, the stop that marks each, and other names for it. In order of preference. */

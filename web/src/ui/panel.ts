@@ -1,22 +1,22 @@
 import { canCatch, type LastBus } from '../engine/lastBuses.ts';
-import { departureAt, STEP_COUNT } from '../engine/sweep.ts';
 import type { Mode } from '../engine/types.ts';
 import { byId, text } from './dom.ts';
-import { clock, detail, distance, headline, type Reading } from './format.ts';
+import { clock, detail, distance, headline, type Outlook, type Reading } from './format.ts';
 import { type Place, tidyName } from './places.ts';
 
 const SHORT_LIST = 5;
 
+const readingBox = byId('reading');
 const answer = byId('answer');
 const sentence = byId('sentence');
 const placesHeading = byId('places-heading');
-const placesArrive = byId('places-arrive');
 const places = byId('places');
 const busesHeading = byId('buses-heading');
 const buses = byId('buses');
 const moreBuses = byId<HTMLButtonElement>('more-buses');
 
 export function showReading(reading: Reading): void {
+  readingBox.dataset.time = clock(reading.depart);
   answer.textContent = headline(reading);
   sentence.textContent = detail(reading);
 }
@@ -30,47 +30,44 @@ export function showNoService(nearestStopM: number): void {
 
 export interface PlaceRow {
   place: Place;
-  /** Clock time of arrival, when it can be reached now. Only known when leaving from the pin. */
-  arrive: number | undefined;
-  reachable: boolean;
-  /** Last slider step that works, -1 for none, or undefined while it is being worked out. */
-  lastStep: number | undefined;
+  outlook: Outlook;
 }
 
-function lastChance(lastStep: number | undefined): string {
-  if (lastStep === undefined) return '';
-  if (lastStep < 0) return 'No bus';
-  return lastStep === STEP_COUNT - 1 ? 'After 12 am' : clock(departureAt(lastStep));
+interface Row {
+  item: HTMLElement;
+  main: HTMLElement;
+  more: HTMLElement;
+}
+const rows = new Map<Place, Row>();
+
+function createRow(place: Place, visit: (place: Place) => void): Row {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'place';
+  button.title = `Show ${place.name} on the map`;
+  button.addEventListener('click', () => visit(place));
+  const more = text('span', 'place-more', '');
+  const main = text('span', 'place-main', '');
+  const name = text('span', 'place-name', place.name);
+  button.append(text('span', 'place-mark', ''), name, main, more);
+  item.append(button);
+  return { item, main, more };
 }
 
-export function showPlaces(
-  rows: PlaceRow[],
-  mode: Mode,
-  step: number,
-  visit: (place: Place) => void,
-): void {
-  const leaving = mode === 'leave';
-  placesHeading.textContent = leaving ? 'Can I still get to' : 'Can I still get home from';
-  placesArrive.textContent = leaving ? 'Arrive' : 'Now';
-  places.replaceChildren(
-    ...rows.map(({ place, arrive, reachable, lastStep }) => {
-      const row = document.createElement('tr');
-      row.className = reachable ? 'in' : 'out';
-      const name = document.createElement('th');
-      name.scope = 'row';
-      const go = text('button', 'place', place.name) as HTMLButtonElement;
-      go.type = 'button';
-      go.title = `Show ${place.name} on the map`;
-      go.addEventListener('click', () => visit(place));
-      name.append(go);
-      let status = 'Yes';
-      if (arrive !== undefined) status = clock(arrive);
-      const gone = lastStep !== undefined && lastStep < step && lastStep >= 0;
-      if (!reachable) status = gone ? 'Too late' : 'Not now';
-      row.append(name, text('td', 'arrive', status), text('td', 'leave-by', lastChance(lastStep)));
-      return row;
-    }),
-  );
+/** Rows are kept between calls so that a change of state can fade instead of flashing. */
+export function showPlaces(list: PlaceRow[], mode: Mode, visit: (place: Place) => void): void {
+  placesHeading.textContent = mode === 'leave' ? 'Can I still get to' : 'Can I still get home from';
+  const wanted = list.map(({ place, outlook }) => {
+    const row = rows.get(place) ?? createRow(place, visit);
+    rows.set(place, row);
+    row.item.dataset.tone = outlook.tone;
+    if (row.main.textContent !== outlook.main) row.main.textContent = outlook.main;
+    if (row.more.textContent !== outlook.more) row.more.textContent = outlook.more;
+    return row.item;
+  });
+  const same = wanted.length === places.children.length && wanted.every((item, i) => places.children[i] === item);
+  if (!same) places.replaceChildren(...wanted);
 }
 
 function busRow(bus: LastBus, mode: Mode): HTMLElement {
