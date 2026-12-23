@@ -61,6 +61,7 @@
 
         <div id="sheet">
           <section id="evening" aria-label="Time of departure">
+            <div class="scene" aria-hidden="true"></div>
             <div class="clock">
               <label for="slider"><span id="when">Leave at</span> <b id="time">8:00 pm</b></label>
               <button id="play" type="button" aria-label="Play the evening" data-playing="false" disabled>
@@ -136,30 +137,39 @@
             collected April 2026 by a community project. They are not live and have not been checked
             against running buses. This is an independent project, not an MTC service.
           </p>
+          <p class="byline">Made by <a href="https://github.com/mithunveluru" rel="noopener">Mithun Veluru</a></p>
         </div>
       </div>
     </main>
 
     <dialog id="info" aria-labelledby="info-title">
       <div class="info-head">
-        <h2 id="info-title">About the data</h2>
+        <h2 id="info-title">How late can you leave?</h2>
         <button id="close-info" class="quiet" type="button">Close</button>
       </div>
-      <p>
-        This shows how Chennai's bus network winds down at night. It is not a journey planner, and
-        it is not run by MTC. Confirm your bus before you depend on it.
+      <p class="lead">
+        Chennai gets smaller at night. Each last bus takes a few more streets with it, until the
+        places you could reach at 8 pm are out of range. This map lets you watch that happen from
+        wherever you are standing.
       </p>
-      <h3>How it works things out</h3>
-      <ul>
-        <li>You walk up to 10 minutes from the pin to a stop, ride and change MTC buses, then walk up to 10 minutes from any stop you reach. The whole trip fits in the limit you choose.</li>
-        <li>You are at a stop at least 1 minute before a bus leaves. You can change to another stop up to 5 minutes away on foot.</li>
-        <li>Walking is 4.5 km/h along a path 1.3 times the straight line.</li>
-        <li>"Leave by" is the latest departure, checked every 5 minutes from 8 pm to 12 am, that still works within your limit. For an area such as Adyar it means any stop within about 450 m of its centre.</li>
-        <li>"Get me home" turns this around. The pin is home, and the map shows where you could set off at the chosen time and still be home within the limit.</li>
-        <li>Dots are real stops. The shaded area is an estimate: a walking circle around each stop you reach, measured on a 100 m grid. It can cover water or land you cannot cross.</li>
-        <li>The percentage compares shaded area with 8:00 pm from the same pin. It can rise when a bus falls just inside the limit.</li>
-        <li>Buses after midnight come from the start of the next day's timetable, which is the same every day.</li>
-      </ul>
+      <p>
+        It is not a journey planner, and it is not run by MTC. Confirm your bus before you depend on it.
+      </p>
+      <h3>The idea behind it</h3>
+      <p>
+        It began with a question everyone out late has asked: can I still get a bus home? A
+        timetable answers for one route at a time. A map can answer for the whole city at once.
+      </p>
+      <h3>Who made it</h3>
+      <div class="maker">
+        <span class="maker-mark" aria-hidden="true">MV</span>
+        <p><strong>Mithun Veluru</strong>Product engineer in Bengaluru</p>
+        <ul>
+          <li><a href="https://github.com/mithunveluru" rel="noopener">GitHub</a></li>
+          <li><a href="https://mithunveluru.is-a.dev" rel="noopener">Portfolio</a></li>
+          <li><a href="https://linkedin.com/in/mithunveluru" rel="noopener">LinkedIn</a></li>
+        </ul>
+      </div>
       <h3>Known limits</h3>
       <ul>
         <li>Times are scheduled, not live. Real buses run late, skip trips or break down.</li>
@@ -170,6 +180,19 @@
         <li>Metro and suburban rail are not included.</li>
         <li>Stops far from the city may be placed less accurately. One stop is skipped on trips where the bus could not have called there in the scheduled time.</li>
       </ul>
+      <details>
+        <summary>How it works things out</summary>
+      <ul>
+        <li>You walk up to 10 minutes from the pin to a stop, ride and change MTC buses, then walk up to 10 minutes from any stop you reach. The whole trip fits in the limit you choose.</li>
+        <li>You are at a stop at least 1 minute before a bus leaves. You can change to another stop up to 5 minutes away on foot.</li>
+        <li>Walking is 4.5 km/h along a path 1.3 times the straight line.</li>
+        <li>"Leave by" is the latest departure, checked every 5 minutes from 8 pm to 12 am, that still works within your limit. For an area such as Adyar it means any stop within about 450 m of its centre.</li>
+        <li>"Get me home" turns this around. The pin is home, and the map shows where you could set off at the chosen time and still be home within the limit.</li>
+        <li>Dots are real stops. The shaded area is an estimate: a walking circle around each stop you reach, measured on a 100 m grid. It can cover water or land you cannot cross.</li>
+        <li>The percentage compares shaded area with 8:00 pm from the same pin. It can rise when a bus falls just inside the limit.</li>
+        <li>Buses after midnight come from the start of the next day's timetable, which is the same every day.</li>
+      </ul>
+      </details>
       <h3>Privacy</h3>
       <p>
         Everything is worked out on your device. Your location and searches are never sent. The

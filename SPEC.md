@@ -73,6 +73,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U13. Places: a list of familiar areas, plus any the user adds, gives the arrival time, the last departure that still works, and the next one when there is a gap.
 - U14. The slider opens at the present time in Chennai between 8 pm and midnight, unless a link gives a time.
 - U15. Motion: changes blend instead of jumping, nothing plays by itself, and prefers-reduced-motion turns all of it off.
+- U16. About: the info panel opens with what the map is for, the idea behind it and who made it, with links to the maker's public profiles. The known limits stay visible; the method opens on request.
 
 ## 7. Acceptance criteria (all must pass; a fail blocks the milestone)
 

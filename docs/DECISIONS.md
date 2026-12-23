@@ -67,3 +67,8 @@ The page is now a full map with one panel: where you are, the evening, and a lis
 
 ## D22. Hosting on Cloudflare (2026-12-24)
 The site is static files on Cloudflare's free plan, set up in wrangler.jsonc. Ruff and pytest settings live in ruff.toml and pytest.ini because Cloudflare tries to install any repository with a pyproject.toml as a Python package, and this one is not a package.
+
+## D23. A night skyline, an About page and a lighter start (2026-12-24)
+- The evening card shows Chennai at night: lighthouse, temple tower, Central station. It is our own drawing in one SVG file, it moves only when the time moves, and it is hidden from screen readers.
+- The info panel now says what the map is for and who made it. Known limits stay in view and the method is behind a heading.
+- The search index is built on the first search instead of at start, and thousands separators no longer load the browser's number formatter. Together they had been holding up the first second on slow phones.

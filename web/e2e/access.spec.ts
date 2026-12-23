@@ -98,6 +98,15 @@ test('nothing moves on its own', async ({ page }) => {
   await expect(page.locator('#time')).toHaveText('8:00 pm');
 });
 
+test('the info panel says who made the site', async ({ page }) => {
+  await open(page);
+  await page.locator('#open-info').click();
+  const links = page.locator('.maker a');
+  await expect(page.locator('.maker')).toContainText('Mithun Veluru');
+  await expect(links).toHaveText(['GitHub', 'Portfolio', 'LinkedIn']);
+  for (const link of await links.all()) await expect(link).toHaveAttribute('href', /^https:/);
+});
+
 test('the info panel lists every known limit', async ({ page }) => {
   await open(page);
   await page.locator('#open-info').click();
