@@ -1,0 +1,9 @@
+trip_id,route_id,service_id
+MTC-direct,MTC-R1,MTC-Regular
+MTC-transfer,MTC-R2,MTC-Regular
+MTC-missed,MTC-R3,MTC-Regular
+MTC-footpath,MTC-R4,MTC-Regular
+MTC-late,MTC-R5,MTC-'/><script>alert(1)</script>
+MTC-early,MTC-R6,MTC-Regular
+MTC-loop,MTC-R7,MTC-Regular
+CMRL-metro,CMRL-M1,CMRL-WD

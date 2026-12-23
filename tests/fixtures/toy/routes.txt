@@ -1,0 +1,9 @@
+route_id,route_short_name,route_long_name,route_type,agency_id
+MTC-R1,1A,Alpha TO Charlie,3,69
+MTC-R2,2B,Bravo TO Echo,3,69
+MTC-R3,3C,Bravo TO Golf,3,69
+MTC-R4,4D,Delta TO Hotel,3,69
+MTC-R5,"<img src=x onerror=alert(1)>",Alpha TO Charlie,3,69
+MTC-R6,6F,Charlie TO Echo,3,69
+MTC-R7,7G,Alpha TO Charlie loop,3,69
+CMRL-M1,Blue,Metro,1,CMRL
