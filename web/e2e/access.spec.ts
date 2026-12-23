@@ -29,6 +29,8 @@ test('fits a 360 px phone with the slider in reach', async ({ page }) => {
   expect(slider?.y).toBeGreaterThan(PHONE.height / 2);
   const map = await page.locator('#map').boundingBox();
   expect(map?.height).toBeGreaterThan(200);
+  await page.locator('.source').scrollIntoViewIfNeeded();
+  await expect(page.locator('#slider')).toBeInViewport({ ratio: 1 });
   expect(await violations(page)).toEqual([]);
 });
 
@@ -46,7 +48,7 @@ for (const size of [{ width: 740, height: 360 }, { width: 640, height: 400 }]) {
 test('everything works from the keyboard', async ({ page }) => {
   await open(page);
   const focusOn = async (id: string) => {
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');
       if (await page.evaluate((wanted) => document.activeElement?.id === wanted, id)) return;
     }
@@ -63,15 +65,30 @@ test('everything works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('#info')).toBeHidden();
 
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('input[value=home]')).toBeChecked();
+
+  await focusOn('from');
+  await page.keyboard.type('tambaram');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#from-list [aria-selected=true]')).toContainText('Tambaram');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#from')).toHaveValue('Tambaram');
+  await expect(page.locator('#from-list')).toBeHidden();
+
   await focusOn('slider');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#slider')).toHaveAttribute('aria-valuetext', '8:05 pm');
   await page.keyboard.press('End');
-  await expect(page.locator('#sentence')).toContainText('12:00 am');
+  await expect(page.locator('#answer')).toContainText('12:00 am');
+});
 
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('input[value=home]')).toBeChecked();
+test('no accessibility violations while searching', async ({ page }) => {
+  await open(page);
+  await page.locator('#from').fill('adyar');
+  await expect(page.locator('#from-list li').first()).toBeVisible();
+  expect(await violations(page)).toEqual([]);
 });
 
 test('nothing moves on its own', async ({ page }) => {

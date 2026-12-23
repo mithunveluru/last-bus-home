@@ -2,18 +2,18 @@ import { expect, open, setTime, stopsInReach, test } from './fixtures.ts';
 
 test('reach shrinks between 8 pm and 11:30 pm', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#percent')).toHaveText('100%');
+  await expect(page.locator('#answer')).toContainText('km² of Chennai');
   const early = await stopsInReach(page);
   await setTime(page, 42, '11:30 pm');
   const late = await stopsInReach(page);
   expect(late).toBeLessThan(early);
-  await expect(page.locator('#percent')).not.toHaveText('100%');
+  await expect(page.locator('#answer')).toContainText(/reach \d\d?% of the area/);
   await expect(page.locator('#chart')).toHaveAttribute('aria-label', /km² at 8:00 pm.*12:00 am/);
 });
 
 test('the reachable area is painted on the map', async ({ page }) => {
   await open(page);
-  const amberShare = async () => {
+  const tealShare = async () => {
     const shot = await page.locator('#map').screenshot();
     return page.evaluate(async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -22,21 +22,23 @@ test('the reachable area is painted on the map', async ({ page }) => {
       if (!context) return 0;
       context.drawImage(bitmap, 0, 0);
       const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-      let amber = 0;
-      for (let i = 0; i < data.length; i += 4) if (data[i] > data[i + 2] + 50) amber++;
-      return amber / (data.length / 4);
+      let teal = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i + 2] > data[i] + 30) teal++;
+      return teal / (data.length / 4);
     }, shot.toString('base64'));
   };
-  await expect.poll(amberShare).toBeGreaterThan(0.1);
-  const early = await amberShare();
+  // The first view fits everything in reach, which leaves a lot of empty map around it.
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(tealShare).toBeGreaterThan(0.1);
+  const early = await tealShare();
   await setTime(page, 42, '11:30 pm');
-  await expect.poll(amberShare).toBeLessThan(early * 0.7);
+  await expect.poll(tealShare).toBeLessThan(early * 0.7);
 });
 
 test('clicking the map moves the pin and changes the answer', async ({ page }) => {
   await open(page);
   const before = await page.locator('#sentence').textContent();
-  await page.locator('#map').click({ position: { x: 250, y: 600 } });
+  await page.locator('#map').click({ position: { x: 250, y: 400 } });
   await expect(page.locator('#sentence')).not.toHaveText(before ?? '');
   await expect(page).toHaveURL(/#lat=1[23]\.\d+&lon=80\.\d+&time=20:00&max=90$/);
 });
@@ -62,7 +64,7 @@ test('play runs through the evening and stops at midnight', async ({ page }) => 
   await expect(page.locator('#play')).toHaveAccessibleName('Pause');
   await expect(page.locator('#time')).toHaveText('12:00 am', { timeout: 30_000 });
   await expect(page.locator('#play')).toHaveAccessibleName('Play the evening');
-  await expect(page.locator('#sentence')).toContainText('12:00 am');
+  await expect(page.locator('#answer')).toContainText('12:00 am');
 });
 
 test('pause holds the clock', async ({ page }) => {
@@ -80,15 +82,16 @@ test('home mode and travel limit change the answer and the link', async ({ page 
   const narrow = async (limit: string) => {
     await page.getByRole('radio', { name: limit }).check();
     await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
-    await expect(page.locator('#sentence')).toContainText('10:30 pm');
+    await expect(page.locator('#answer')).toContainText('10:30 pm');
+    await expect(page.locator('#sentence')).toContainText(`${limit.slice(0, -4)} minutes`);
     return stopsInReach(page);
   };
   const hour = await narrow('60 min');
   await expect(page).toHaveURL(/max=60/);
   expect(await narrow('120 min')).toBeGreaterThan(hour);
   await page.getByRole('radio', { name: 'Get me home' }).check();
-  await expect(page.locator('#sentence')).toContainText('get home within 120 minutes');
-  await expect(page.locator('#buses-heading')).toHaveText('Last buses arriving near home');
+  await expect(page.locator('#answer')).toContainText('get home from');
+  await expect(page.locator('#buses-heading')).toHaveText('Last buses into your area');
   await expect(page).toHaveURL(/mode=home/);
 });
 
@@ -108,11 +111,11 @@ test('a broken link falls back to the defaults', async ({ page }) => {
 
 test('a pin far from every stop says so', async ({ page }) => {
   await open(page, '/#lat=13.05&lon=80.45');
-  await expect(page.locator('#sentence')).toContainText(
+  await expect(page.locator('#answer')).toContainText(
     'No bus service within walking distance at this time',
   );
-  await expect(page.locator('#percent')).toHaveText('0%');
-  await expect(page.locator('#buses')).toContainText('None within a ten minute walk');
+  await expect(page.locator('#places-section')).toBeHidden();
+  await expect(page.locator('#buses')).toContainText('No stops within a ten minute walk');
 });
 
 test('last buses list expands', async ({ page }) => {
@@ -148,4 +151,65 @@ test('the link keeps up during playback', async ({ page }) => {
   await page.locator('#play').click();
   await expect(page).not.toHaveURL(/time=20:00/, { timeout: 5000 });
   await expect(page.locator('#play')).toHaveAccessibleName('Pause');
+});
+
+test('searching for a place moves the pin there', async ({ page }) => {
+  await open(page);
+  const before = await page.locator('#sentence').textContent();
+  await page.locator('#from').fill('velach');
+  await page.getByRole('option', { name: /^Velachery\b/ }).first().click();
+  await expect(page.locator('#from')).toHaveValue('Velachery');
+  await expect(page.locator('#sentence')).not.toHaveText(before ?? '');
+  await expect(page).toHaveURL(/#lat=12\.97/);
+  await expect(page.locator('#pin')).toBeInViewport();
+});
+
+test('a search with no match says so and changes nothing', async ({ page }) => {
+  await open(page);
+  await page.locator('#from').fill('zzzz');
+  await expect(page.locator('#from-list')).toContainText('No bus stop with that name');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#from')).toHaveValue('Chennai Central');
+});
+
+test('another place can be checked and shown on the map', async ({ page }) => {
+  await open(page);
+  await page.locator('#add-place').fill('mylapore tank');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#places tr').first()).toContainText('Mylapore Tank');
+  await expect(page.locator('.maplibregl-popup')).toContainText('there by');
+});
+
+test('the last chance is the last time that works', async ({ page }) => {
+  await open(page, '/#mode=home');
+  const rows = page.locator('#places tr');
+  await expect(rows.first().locator('.leave-by')).not.toBeEmpty();
+  const chances = await page.locator('#places .leave-by').allTextContents();
+  const index = chances.findIndex((chance) => chance.endsWith(' pm'));
+  expect(index).toBeGreaterThanOrEqual(0);
+  const [hour, minute] = chances[index].split(/[: ]/).map(Number);
+  const step = (hour - 8) * 12 + minute / 5;
+  const at = async (wanted: number) => {
+    await page.locator('#slider').fill(String(wanted));
+    await expect(page.locator('#answer')).toContainText((await page.locator('#time').textContent()) ?? '');
+    return rows.nth(index).locator('.arrive').textContent();
+  };
+  expect(await at(step)).toBe('Yes');
+  for (let later = step + 1; later <= 48; later++) expect(await at(later)).toBe('Too late');
+});
+
+test('my location sets the pin, and only inside Chennai', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 13.0067, longitude: 80.2574 });
+  await open(page);
+  await page.locator('#locate').click();
+  await expect(page).toHaveURL(/lat=13\.00670&lon=80\.25740/);
+  await expect(page.locator('#from')).toHaveValue('Adyar');
+  await context.setGeolocation({ latitude: 28.6, longitude: 77.2 });
+  await page.waitForTimeout(100);
+  await page.reload();
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.locator('#locate').click();
+  await expect(page.locator('#from-message')).toContainText('outside Chennai');
 });

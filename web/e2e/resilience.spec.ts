@@ -12,20 +12,34 @@ test('markup in feed names stays plain text', async ({ page }) => {
   });
   await open(page, `${TOY}/#lat=13.0&lon=80.2`);
   await expect(page.locator('#buses')).toContainText(HOSTILE_STOP);
-  await expect(page.locator('#buses .bus-route').first()).toHaveText(HOSTILE_ROUTE);
+  await expect(page.locator('#buses .bus-route', { hasText: 'onerror' }).first()).toHaveText(
+    HOSTILE_ROUTE,
+  );
 
-  // The tooltip is the other place a stop name appears. The pin's tip marks the stop.
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  // Checking a place centres the map on it and labels it. Hovering labels it again.
+  await page.locator('#add-place').fill('script');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#places')).toContainText(HOSTILE_STOP);
+  const popup = page.locator('.maplibregl-popup');
+  await expect(popup).toContainText(HOSTILE_STOP);
   await page.waitForTimeout(1500);
-  const box = await page.locator('#pin').boundingBox();
-  if (!box) throw new Error('pin is not on screen');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 3, { steps: 3 });
-  await expect(page.locator('.maplibregl-popup')).toContainText(HOSTILE_STOP);
+  const box = await page.locator('#map').boundingBox();
+  if (!box) throw new Error('map is not on screen');
+  const hover = (away: number) =>
+    page.mouse.move(box.x + box.width / 2 + away, box.y + box.height / 2, { steps: 3 });
+  await hover(0);
+  await hover(150);
+  await expect(popup).toHaveCount(0);
+  await hover(0);
+  await expect(popup).toContainText(HOSTILE_STOP);
   const tooltip = page.locator('.maplibregl-popup-content');
-  await expect(tooltip).toHaveCSS('background-color', 'rgb(16, 20, 31)');
-  await expect(tooltip).toHaveCSS('color', 'rgb(238, 241, 247)');
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(16, 40, 45)');
+  await expect(tooltip).toHaveCSS('color', 'rgb(255, 255, 255)');
 
-  expect(await page.locator('#buses script, #buses img, .maplibregl-popup script').count()).toBe(0);
+  await page.locator('#from').fill('script');
+  await expect(page.locator('#from-list')).toContainText(HOSTILE_STOP);
+
+  expect(await page.locator('#places script, #from-list script, #buses script, #buses img, .maplibregl-popup script').count()).toBe(0);
   expect(await page.locator('script:not([src])').count()).toBe(0);
   expect(dialogs).toBe(0);
 });
@@ -87,5 +101,5 @@ test('results still work when the basemap is down', async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
   await open(page);
   await expect(page.locator('#notice')).toContainText('background map did not load');
-  await expect(page.locator('#percent')).toHaveText('100%');
+  await expect(page.locator('#answer')).toContainText('you can reach');
 });

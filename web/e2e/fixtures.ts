@@ -39,7 +39,7 @@ export async function stopsInReach(page: Page): Promise<number> {
 export async function setTime(page: Page, step: number, label: string): Promise<void> {
   await page.locator('#slider').fill(String(step));
   await expect(page.locator('#time')).toHaveText(label);
-  await expect(page.locator('#sentence')).toContainText(label);
+  await expect(page.locator('#answer')).toContainText(label);
 }
 
 export { expect, type Page };
