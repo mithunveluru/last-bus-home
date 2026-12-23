@@ -1,6 +1,14 @@
-import { colourCells } from '../engine/colour.ts';
+import { colourPicture } from '../engine/colour.ts';
 import { lastBuses } from '../engine/lastBuses.ts';
-import { areaKm2, CELL_M, createGrid, gridBounds, paintReach } from '../engine/raster.ts';
+import {
+  areaKm2,
+  CELL_M,
+  createGrid,
+  gridBounds,
+  paintPicture,
+  paintReach,
+  type Picture,
+} from '../engine/raster.ts';
 import { createEngine } from '../engine/reach.ts';
 import { countReached, departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
 import type { Timetable } from '../engine/types.ts';
@@ -13,7 +21,6 @@ const send = (message: Response, transfer: Transferable[] = []) =>
 
 interface Snapshot {
   travel: Float64Array;
-  cells: Uint16Array;
   stats: StepStats;
 }
 
@@ -22,19 +29,23 @@ function createSession(timetable: Timetable) {
   const engine = createEngine(timetable);
   const grid = createGrid(lat, lon, CELL_M);
 
-  let current: { id: number; trip: Trip; baseline: Snapshot } | undefined;
+  let current: { id: number; trip: Trip; baseline: Snapshot; picture: Picture } | undefined;
 
   function snapshot(trip: Trip, step: number): Snapshot {
     const travel = engine.travel({ ...trip, depart: departureAt(step) });
     const cells = paintReach(grid, lat, lon, travel, trip.maxTravel);
-    return { travel, cells, stats: { stops: countReached(travel), areaKm2: areaKm2(grid, cells) } };
+    return { travel, stats: { stops: countReached(travel), areaKm2: areaKm2(grid, cells) } };
   }
+
+  const draw = (trip: Trip, { travel }: Snapshot) =>
+    paintPicture(grid, lat, lon, travel, trip.maxTravel);
 
   function sendFrame(step: number) {
     if (!current) return;
-    const { id, trip, baseline } = current;
+    const { id, trip, baseline, picture } = current;
     const now = step === 0 ? baseline : snapshot(trip, step);
-    const pixels = colourCells(now.cells, baseline.cells, trip.maxTravel);
+    const drawn = step === 0 ? picture : draw(trip, now);
+    const pixels = colourPicture(drawn, picture, trip.maxTravel);
     const travel = now.travel.slice();
     send(
       { type: 'frame', id, step, stats: now.stats, baseline: baseline.stats, pixels, travel },
@@ -59,13 +70,21 @@ function createSession(timetable: Timetable) {
 
   async function sweep(id: number, trip: Trip, baseline: Snapshot) {
     const stats = [baseline.stats];
+    const lastStep = new Int8Array(lat.length).fill(-1);
+    const note = (travel: Float64Array, step: number) =>
+      travel.forEach((used, stop) => {
+        if (used !== Infinity) lastStep[stop] = step;
+      });
+    note(baseline.travel, 0);
     for (let step = 1; step < STEP_COUNT; step++) {
-      stats.push(snapshot(trip, step).stats);
+      const now = snapshot(trip, step);
+      stats.push(now.stats);
+      note(now.travel, step);
       // Let newer requests in, and give up if the pin has moved since.
       await new Promise((resume) => setTimeout(resume, 0));
       if (current?.id !== id) return;
     }
-    send({ type: 'sweep', id, stats });
+    send({ type: 'sweep', id, stats, lastStep });
   }
 
   send({
@@ -84,10 +103,11 @@ function createSession(timetable: Timetable) {
       return;
     }
     const { id, trip, step } = request;
-    current = { id, trip, baseline: snapshot(trip, 0) };
+    const baseline = snapshot(trip, 0);
+    current = { id, trip, baseline, picture: draw(trip, baseline) };
     sendFrame(step);
     sendNearby(id, trip);
-    void sweep(id, trip, current.baseline);
+    void sweep(id, trip, baseline);
   };
 }
 

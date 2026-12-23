@@ -71,9 +71,46 @@ export function gridBounds(grid: RasterGrid): Bounds {
 }
 
 /**
- * Travel seconds at each cell centre: the best stop's time plus the walk from it. A walk is at
- * most ten minutes and never runs past the travel limit.
+ * Calls `visit` for every cell within `margin` cells of a stop's walking disk. A walk is at most
+ * ten minutes and never runs past the travel limit. `inside` is how many cells lie between the
+ * cell centre and the edge of the disk, negative outside it.
  */
+function visitDisks(
+  grid: RasterGrid,
+  lat: Float64Array,
+  lon: Float64Array,
+  travel: Float64Array,
+  maxTravel: number,
+  margin: number,
+  visit: (index: number, seconds: number, inside: number) => void,
+): void {
+  const { width, height, cell } = grid;
+  for (let stop = 0; stop < travel.length; stop++) {
+    const used = travel[stop];
+    const walkLimit = Math.min(MAX_ACCESS_WALK_S, maxTravel - used);
+    if (!(walkLimit >= 0)) continue;
+    const perMetre = stretch(lat[stop]);
+    const radius = (walkLimit * WALK_M_PER_S * perMetre) / cell;
+    const outer = radius + margin;
+    const secondsPerCell = cell / perMetre / WALK_M_PER_S;
+    // Position in cell units, measured to cell centres.
+    const x = (mercatorX(lon[stop]) - grid.west) / cell - 0.5;
+    const y = (grid.north - mercatorY(lat[stop])) / cell - 0.5;
+    const lastRow = Math.min(height - 1, Math.floor(y + outer));
+    for (let row = Math.max(0, Math.ceil(y - outer)); row <= lastRow; row++) {
+      const down = (row - y) * (row - y);
+      const half = Math.sqrt(Math.max(0, outer * outer - down));
+      const lastColumn = Math.min(width - 1, Math.floor(x + half));
+      for (let column = Math.max(0, Math.ceil(x - half)); column <= lastColumn; column++) {
+        // Math.hypot is many times slower than this and the loop runs millions of times.
+        const away = Math.sqrt(down + (column - x) * (column - x));
+        visit(row * width + column, used + away * secondsPerCell, radius - away);
+      }
+    }
+  }
+}
+
+/** Travel seconds at each cell centre: the best stop's time plus the walk from it. */
 export function paintReach(
   grid: RasterGrid,
   lat: Float64Array,
@@ -81,33 +118,35 @@ export function paintReach(
   travel: Float64Array,
   maxTravel: number,
 ): Uint16Array {
-  const { width, height, cell } = grid;
-  const cells = new Uint16Array(width * height).fill(UNREACHED);
-  for (let stop = 0; stop < travel.length; stop++) {
-    const used = travel[stop];
-    const walkLimit = Math.min(MAX_ACCESS_WALK_S, maxTravel - used);
-    if (!(walkLimit >= 0)) continue;
-    const perMetre = stretch(lat[stop]);
-    const radius = (walkLimit * WALK_M_PER_S * perMetre) / cell;
-    const secondsPerCell = cell / perMetre / WALK_M_PER_S;
-    // Position in cell units, measured to cell centres.
-    const x = (mercatorX(lon[stop]) - grid.west) / cell - 0.5;
-    const y = (grid.north - mercatorY(lat[stop])) / cell - 0.5;
-    const lastRow = Math.min(height - 1, Math.floor(y + radius));
-    for (let row = Math.max(0, Math.ceil(y - radius)); row <= lastRow; row++) {
-      const down = (row - y) * (row - y);
-      const half = Math.sqrt(Math.max(0, radius * radius - down));
-      const lastColumn = Math.min(width - 1, Math.floor(x + half));
-      for (let column = Math.max(0, Math.ceil(x - half)); column <= lastColumn; column++) {
-        // Math.hypot is many times slower than this and the loop runs millions of times.
-        const away = Math.sqrt(down + (column - x) * (column - x));
-        const seconds = used + away * secondsPerCell;
-        const index = row * width + column;
-        if (seconds < cells[index]) cells[index] = seconds;
-      }
-    }
-  }
+  const cells = new Uint16Array(grid.width * grid.height).fill(UNREACHED);
+  visitDisks(grid, lat, lon, travel, maxTravel, 0, (index, seconds) => {
+    if (seconds < cells[index]) cells[index] = seconds;
+  });
   return cells;
+}
+
+/** What the map draws: travel seconds and how much of each cell is covered, 0 to 255. */
+export interface Picture {
+  seconds: Uint16Array;
+  coverage: Uint8Array;
+}
+
+/** Like `paintReach`, with cells on the rim partly covered so that drawn edges are smooth. */
+export function paintPicture(
+  grid: RasterGrid,
+  lat: Float64Array,
+  lon: Float64Array,
+  travel: Float64Array,
+  maxTravel: number,
+): Picture {
+  const seconds = new Uint16Array(grid.width * grid.height).fill(UNREACHED);
+  const coverage = new Uint8Array(seconds.length);
+  visitDisks(grid, lat, lon, travel, maxTravel, 0.5, (index, time, inside) => {
+    if (time < seconds[index]) seconds[index] = time;
+    const covered = Math.min(255, (inside + 0.5) * 255);
+    if (covered > coverage[index]) coverage[index] = covered;
+  });
+  return { seconds, coverage };
 }
 
 export function areaKm2(grid: RasterGrid, cells: Uint16Array): number {

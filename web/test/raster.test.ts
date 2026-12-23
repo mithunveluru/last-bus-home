@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaKm2, createGrid, gridBounds, paintReach, UNREACHED } from '../src/engine/raster.ts';
+import { areaKm2, createGrid, gridBounds, paintPicture, paintReach, UNREACHED } from '../src/engine/raster.ts';
 import { WALK_M_PER_S } from '../src/engine/walk.ts';
 
 function paint(lat: number[], lon: number[], travel: number[], limit = 5400, cell = 10) {
@@ -47,5 +47,23 @@ describe('raster', () => {
     expect(bounds.east).toBeGreaterThan(80.3 + 0.005);
     expect(bounds.south).toBeLessThan(13 - 0.005);
     expect(bounds.north).toBeGreaterThan(13.2 + 0.005);
+  });
+});
+
+describe('picture', () => {
+  it('covers what the measured area covers and fades over one cell', () => {
+    const lat = Float64Array.of(13.05, 13.052);
+    const lon = Float64Array.of(80.2, 80.21);
+    const travel = Float64Array.of(0, 3300);
+    const area = createGrid(lat, lon, 100);
+    const measured = paintReach(area, lat, lon, travel, 3600);
+    const { seconds, coverage } = paintPicture(area, lat, lon, travel, 3600);
+    measured.forEach((used, i) => {
+      if (used !== UNREACHED) {
+        expect(seconds[i]).toBe(used);
+        expect(coverage[i]).toBeGreaterThanOrEqual(127);
+      } else expect(coverage[i]).toBeLessThanOrEqual(128);
+    });
+    expect(coverage.some((value) => value > 0 && value < 255)).toBe(true);
   });
 });

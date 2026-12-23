@@ -48,6 +48,8 @@ export interface Sweep {
   type: 'sweep';
   id: number;
   stats: StepStats[];
+  /** Last slider step at which each stop is in reach, or -1. */
+  lastStep: Int8Array;
 }
 
 export interface Failure {
