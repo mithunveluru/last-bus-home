@@ -81,7 +81,7 @@ test('everything works from the keyboard', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#slider')).toHaveAttribute('aria-valuetext', '8:05 pm');
   await page.keyboard.press('End');
-  await expect(page.locator('#answer')).toContainText('12:00 am');
+  await expect(page.locator('#reading')).toHaveAttribute('data-time', '12:00 am');
 });
 
 test('no accessibility violations while searching', async ({ page }) => {

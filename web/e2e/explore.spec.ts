@@ -38,7 +38,7 @@ test('the reachable area is painted on the map', async ({ page }) => {
 test('clicking the map moves the pin and changes the answer', async ({ page }) => {
   await open(page);
   const before = await page.locator('#sentence').textContent();
-  await page.locator('#map').click({ position: { x: 250, y: 400 } });
+  await page.locator('#map').click({ position: { x: 800, y: 400 } });
   await expect(page.locator('#sentence')).not.toHaveText(before ?? '');
   await expect(page).toHaveURL(/#lat=1[23]\.\d+&lon=80\.\d+&time=20:00&max=90$/);
 });
@@ -64,7 +64,7 @@ test('play runs through the evening and stops at midnight', async ({ page }) => 
   await expect(page.locator('#play')).toHaveAccessibleName('Pause');
   await expect(page.locator('#time')).toHaveText('12:00 am', { timeout: 30_000 });
   await expect(page.locator('#play')).toHaveAccessibleName('Play the evening');
-  await expect(page.locator('#answer')).toContainText('12:00 am');
+  await expect(page.locator('#reading')).toHaveAttribute('data-time', '12:00 am');
 });
 
 test('pause holds the clock', async ({ page }) => {
@@ -79,10 +79,11 @@ test('pause holds the clock', async ({ page }) => {
 
 test('home mode and travel limit change the answer and the link', async ({ page }) => {
   await open(page, '/#time=22:30');
+  await page.locator('#limit-heading').click();
   const narrow = async (limit: string) => {
     await page.getByRole('radio', { name: limit }).check();
     await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
-    await expect(page.locator('#answer')).toContainText('10:30 pm');
+    await expect(page.locator('#reading')).toHaveAttribute('data-time', '10:30 pm');
     await expect(page.locator('#sentence')).toContainText(`${limit.slice(0, -4)} minutes`);
     return stopsInReach(page);
   };
@@ -115,11 +116,15 @@ test('a pin far from every stop says so', async ({ page }) => {
     'No bus service within walking distance at this time',
   );
   await expect(page.locator('#places-section')).toBeHidden();
+  await page.locator('#buses-heading').click();
   await expect(page.locator('#buses')).toContainText('No stops within a ten minute walk');
 });
 
 test('last buses list expands', async ({ page }) => {
   await open(page);
+  await expect(page.locator('#more-buses')).toBeHidden();
+  await page.locator('#buses-heading').click();
+  await expect(page.locator('#more-buses')).toBeVisible();
   await expect(page.locator('#buses li')).toHaveCount(5);
   await page.locator('#more-buses').click();
   expect(await page.locator('#buses li').count()).toBeGreaterThan(5);
@@ -177,25 +182,25 @@ test('another place can be checked and shown on the map', async ({ page }) => {
   await open(page);
   await page.locator('#add-place').fill('mylapore tank');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#places tr').first()).toContainText('Mylapore Tank');
+  await expect(page.locator('#places li').first()).toContainText('Mylapore Tank');
   await expect(page.locator('.maplibregl-popup')).toContainText('there by');
 });
 
 test('the last chance is the last time that works', async ({ page }) => {
   await open(page, '/#mode=home');
-  const rows = page.locator('#places tr');
-  await expect(rows.first().locator('.leave-by')).not.toBeEmpty();
-  const chances = await page.locator('#places .leave-by').allTextContents();
-  const index = chances.findIndex((chance) => chance.endsWith(' pm'));
+  const rows = page.locator('#places li');
+  await expect(rows.first()).toBeVisible();
+  const mains = await page.locator('.place-main').allTextContents();
+  const index = mains.findIndex((main) => main.startsWith('Leave by'));
   expect(index).toBeGreaterThanOrEqual(0);
-  const [hour, minute] = chances[index].split(/[: ]/).map(Number);
+  const [hour, minute] = (mains[index].match(/\d+/g) ?? []).map(Number);
   const step = (hour - 8) * 12 + minute / 5;
   const at = async (wanted: number) => {
     await page.locator('#slider').fill(String(wanted));
-    await expect(page.locator('#answer')).toContainText((await page.locator('#time').textContent()) ?? '');
-    return rows.nth(index).locator('.arrive').textContent();
+    await expect(page.locator('#reading')).toHaveAttribute('data-time', (await page.locator('#time').textContent()) ?? '');
+    return rows.nth(index).locator('.place-main').textContent();
   };
-  expect(await at(step)).toBe('Yes');
+  expect(await at(step)).toBe(mains[index]);
   for (let later = step + 1; later <= 48; later++) expect(await at(later)).toBe('Too late');
 });
 
@@ -212,4 +217,29 @@ test('my location sets the pin, and only inside Chennai', async ({ page, context
   await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await page.locator('#locate').click();
   await expect(page.locator('#from-message')).toContainText('outside Chennai');
+});
+
+test('opens at the present time in the evening', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T17:12:00Z'));
+  await open(page);
+  await expect(page.locator('#time')).toHaveText('10:45 pm');
+  await expect(page.locator('#when')).toHaveText('Leave now');
+});
+
+test('the moon can be dragged and settles on the chosen time', async ({ page }) => {
+  await open(page);
+  const track = await page.locator('#slider').boundingBox();
+  const start = await page.locator('#moon').boundingBox();
+  if (!track || !start) throw new Error('no slider');
+  await page.mouse.move(start.x + 13, start.y + 13);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width / 2, track.y + 30, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('#time')).toHaveText('10:00 pm');
+  await expect
+    .poll(async () => {
+      const moon = await page.locator('#moon').boundingBox();
+      return Math.abs((moon?.x ?? 0) + 13 - (track.x + track.width / 2));
+    })
+    .toBeLessThan(2);
 });

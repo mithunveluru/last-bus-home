@@ -2,6 +2,8 @@ import { TOY } from '../playwright.config.ts';
 import { expect, open, test } from './fixtures.ts';
 
 const HOSTILE_STOP = '<script>alert(1)</script>';
+/** The map is centred in the space to the right of the panel. */
+const PANEL_PX = 420;
 const HOSTILE_ROUTE = '<img src=x onerror=alert(1)>';
 
 test('markup in feed names stays plain text', async ({ page }) => {
@@ -11,6 +13,7 @@ test('markup in feed names stays plain text', async ({ page }) => {
     void dialog.dismiss();
   });
   await open(page, `${TOY}/#lat=13.0&lon=80.2`);
+  await page.locator('#buses-heading').click();
   await expect(page.locator('#buses')).toContainText(HOSTILE_STOP);
   await expect(page.locator('#buses .bus-route', { hasText: 'onerror' }).first()).toHaveText(
     HOSTILE_ROUTE,
@@ -26,14 +29,14 @@ test('markup in feed names stays plain text', async ({ page }) => {
   const box = await page.locator('#map').boundingBox();
   if (!box) throw new Error('map is not on screen');
   const hover = (away: number) =>
-    page.mouse.move(box.x + box.width / 2 + away, box.y + box.height / 2, { steps: 3 });
+    page.mouse.move(box.x + box.width / 2 + PANEL_PX / 2 + away, box.y + box.height / 2, { steps: 3 });
   await hover(0);
   await hover(150);
   await expect(popup).toHaveCount(0);
   await hover(0);
   await expect(popup).toContainText(HOSTILE_STOP);
   const tooltip = page.locator('.maplibregl-popup-content');
-  await expect(tooltip).toHaveCSS('background-color', 'rgb(16, 40, 45)');
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(13, 47, 63)');
   await expect(tooltip).toHaveCSS('color', 'rgb(255, 255, 255)');
 
   await page.locator('#from').fill('script');
@@ -61,7 +64,7 @@ test('no request carries the pin', async ({ page }) => {
     sent.push([request.url(), JSON.stringify(request.headers()), request.postData()].join(' '));
   });
   await open(page, '/#lat=13.04321&lon=80.23456');
-  await page.locator('#map').click({ position: { x: 300, y: 500 } });
+  await page.locator('#map').click({ position: { x: 750, y: 500 } });
   await expect(page).not.toHaveURL(/13\.04321/);
   await page.locator('#slider').fill('30');
   await page.getByRole('radio', { name: 'Get me home' }).check();
@@ -101,5 +104,5 @@ test('results still work when the basemap is down', async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
   await open(page);
   await expect(page.locator('#notice')).toContainText('background map did not load');
-  await expect(page.locator('#answer')).toContainText('you can reach');
+  await expect(page.locator('#answer')).toContainText('You can reach');
 });
