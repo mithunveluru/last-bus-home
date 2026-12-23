@@ -1,6 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   type CanvasSource,
+  LngLatBounds,
   type MapMouseEvent,
   Map as MapLibre,
   Marker,
@@ -16,19 +17,25 @@ import type { Frame, Ready } from '../worker/messages.ts';
 import { byId } from './dom.ts';
 import { clock } from './format.ts';
 import { REGION, type View } from './link.ts';
-import { FIRST_LABEL_LAYER, FIRST_ROAD_LAYER, nightStyle } from './style.ts';
+import { tidyName } from './places.ts';
+import { FIRST_LABEL_LAYER, FIRST_ROAD_LAYER, paperStyle } from './style.ts';
 
 setWorkerUrl(mapWorkerUrl);
 
 const NUDGE_PX = 24;
 const NUDGE_SETTLE_MS = 300;
 const HIT_PX = 6;
-const STOPS_FROM_ZOOM = 11;
+const STOPS_FROM_ZOOM = 12;
+const CLOSE_ZOOM = 13;
 
 export interface ReachMap {
   showStops(ready: Ready): void;
   show(frame: Frame, view: View): void;
   movePin(point: Point): void;
+  /** Frames everything in reach. */
+  frame(): void;
+  /** Moves to a place and says whether it can be reached. */
+  visit(stops: number[]): void;
 }
 
 function clampToRegion({ lat, lon }: Point): Point {
@@ -46,9 +53,10 @@ export async function createMap(
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const map = new MapLibre({
     container: 'map',
-    style: nightStyle,
+    style: paperStyle,
     center: [start.lon, start.lat],
     zoom: 10.4,
+    attributionControl: { compact: true },
     minZoom: 8.5,
     maxZoom: 16,
     maxBounds: [REGION.west, REGION.south, REGION.east, REGION.north],
@@ -70,6 +78,7 @@ export async function createMap(
   });
 
   const pinElement = byId('pin');
+  const timeline = byId('evening');
   pinElement.hidden = false;
   const pin = new Marker({ element: pinElement, draggable: true, anchor: 'bottom' })
     .setLngLat([start.lon, start.lat])
@@ -117,6 +126,7 @@ export async function createMap(
 
   const canvas = document.createElement('canvas');
   let names: string[] = [];
+  let positions: Pick<Ready, 'lat' | 'lon'> = { lat: new Float64Array(0), lon: new Float64Array(0) };
   let shown: { frame: Frame; view: View } | undefined;
   let reachable = new Uint8Array(0);
 
@@ -131,8 +141,17 @@ export async function createMap(
     });
   }
 
+  const popup = new Popup({ closeButton: false, closeOnClick: true, offset: 10 });
+
+  function statusOf(stop: number, { frame, view }: { frame: Frame; view: View }): string {
+    const travel = frame.travel[stop];
+    if (travel === Infinity) return 'out of reach at this time';
+    const time = clock(clockTime(view.mode, departureAt(frame.step), view.maxTravel, travel));
+    return view.mode === 'leave' ? `there by ${time}` : `be here by ${time}`;
+  }
+
   function addTooltip() {
-    const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10 });
+    let hovering = false;
     map.on('mousemove', (event: MapMouseEvent) => {
       const { x, y } = event.point;
       const [feature] = map.queryRenderedFeatures(
@@ -140,24 +159,22 @@ export async function createMap(
         { layers: ['stops'] },
       );
       if (!feature || !shown) {
-        popup.remove();
+        if (hovering) popup.remove();
+        hovering = false;
         return;
       }
+      hovering = true;
       const stop = Number(feature.id);
-      const { frame, view } = shown;
-      const travel = frame.travel[stop];
-      const time = clock(clockTime(view.mode, departureAt(frame.step), view.maxTravel, travel));
-      let status = 'out of reach';
-      if (travel !== Infinity) status = view.mode === 'leave' ? `there by ${time}` : `leave by ${time}`;
       // setText never parses markup, which matters because names come from the feed.
-      popup.setLngLat(event.lngLat).setText(`${names[stop]}: ${status}`).addTo(map);
+      const label = `${tidyName(names[stop])}, ${statusOf(stop, shown)}`;
+      popup.setLngLat([positions.lon[stop], positions.lat[stop]]).setText(label).addTo(map);
     });
-    map.on('mouseout', () => popup.remove());
   }
 
   return {
     showStops(ready) {
       names = ready.names;
+      positions = ready;
       reachable = new Uint8Array(names.length);
       canvas.width = ready.width;
       canvas.height = ready.height;
@@ -169,7 +186,16 @@ export async function createMap(
         coordinates: [[west, north], [east, north], [east, south], [west, south]],
       });
       map.addLayer(
-        { id: 'reach', type: 'raster', source: 'reach', paint: { 'raster-fade-duration': 0 } },
+        {
+          id: 'reach',
+          type: 'raster',
+          source: 'reach',
+          paint: {
+            'raster-fade-duration': 0,
+            // Close in, the streets matter more than the shading.
+            'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 15, 0.45],
+          },
+        },
         FIRST_ROAD_LAYER,
       );
       const features = names.map((_, stop) => ({
@@ -187,10 +213,10 @@ export async function createMap(
           source: 'stops',
           minzoom: STOPS_FROM_ZOOM,
           paint: {
-            'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 14, 4.5],
-            'circle-color': ['case', isReachable, '#fffaf0', '#151b29'] as never,
-            'circle-stroke-color': ['case', isReachable, '#3a1f06', '#7c89a5'] as never,
-            'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 1.4],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 15, 5],
+            'circle-color': ['case', isReachable, '#ffffff', '#c3cccd'] as never,
+            'circle-stroke-color': ['case', isReachable, '#065862', '#ffffff'] as never,
+            'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 15, 2],
           },
         },
         FIRST_LABEL_LAYER,
@@ -214,8 +240,31 @@ export async function createMap(
     movePin(point) {
       pin.setLngLat([point.lon, point.lat]);
       if (!map.getBounds().contains([point.lon, point.lat])) {
-        map.jumpTo({ center: [point.lon, point.lat] });
+        map.easeTo({ center: [point.lon, point.lat], animate: !still });
       }
+    },
+
+    frame() {
+      if (!shown) return;
+      const { lng, lat } = pin.getLngLat();
+      const bounds = new LngLatBounds([lng, lat], [lng, lat]);
+      shown.frame.travel.forEach((travel, stop) => {
+        if (travel !== Infinity) bounds.extend([positions.lon[stop], positions.lat[stop]]);
+      });
+      // On wide screens the timeline floats over the foot of the map.
+      const covered = map.getContainer().getBoundingClientRect().bottom - timeline.getBoundingClientRect().top;
+      const floating = getComputedStyle(timeline).position === 'relative';
+      const padding = { top: 24, left: 24, right: 24, bottom: 24 + (floating ? covered : 0) };
+      map.fitBounds(bounds, { padding, maxZoom: CLOSE_ZOOM, animate: false });
+    },
+
+    visit(stops) {
+      if (!shown) return;
+      const { frame } = shown;
+      const best = stops.reduce((a, b) => (frame.travel[b] < frame.travel[a] ? b : a));
+      const at: [number, number] = [positions.lon[best], positions.lat[best]];
+      map.easeTo({ center: at, zoom: CLOSE_ZOOM, animate: !still });
+      popup.setLngLat(at).setText(`${tidyName(names[best])}, ${statusOf(best, shown)}`).addTo(map);
     },
   };
 }

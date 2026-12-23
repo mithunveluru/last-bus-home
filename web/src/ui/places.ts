@@ -1,0 +1,150 @@
+import type { Point } from '../engine/types.ts';
+import { distanceM } from '../engine/walk.ts';
+
+/** Somewhere a person would name, and the bus stops that serve it. */
+export interface Place extends Point {
+  name: string;
+  /** Extra words people type for it. */
+  alias: string;
+  stops: number[];
+  /** Tells apart places that share a name. */
+  hint?: string;
+}
+
+/** Stops with one name that are this close together are the same place. */
+const SAME_PLACE_M = 700;
+const LANDMARK_RADIUS_M = 450;
+/** A landmark this near the pin is not worth listing as somewhere to go. */
+const TOO_NEAR_M = 1500;
+/** Beyond this the nearest stop says little about where the pin is. */
+const NEAR_M = 800;
+const LISTED = 8;
+const RESULTS = 7;
+
+/** Familiar places, the stop that marks each, and other names for it. In order of preference. */
+const LANDMARKS: [name: string, stop: string, alias: string][] = [
+  ['T. Nagar', 'Thiyagarayanagar Terminus', 'Thyagaraya Nagar Pondy Bazaar'],
+  ['Koyambedu', 'M.G.R.Koyambedu Bus Terminus', 'CMBT'],
+  ['Adyar', 'Adyar Signal', ''],
+  ['Velachery', 'Velachery', ''],
+  ['Chennai Airport', 'Airport Metro', 'Meenambakkam Tirusulam'],
+  ['Tambaram', 'Tambaram Railway Station', ''],
+  ['Avadi', 'Avadi Bus Terminus', ''],
+  ['Kilambakkam', 'Kilambakkam Bus Terminus', 'KCBT'],
+  ['Chennai Central', 'Mgr Central Railway Station', 'MGR Central Railway Station'],
+  ['Guindy', 'Guindy Railway Station', ''],
+  ['Anna Nagar', 'Anna Nagar Roundtana', 'Roundana'],
+  ['Sholinganallur', 'Shozhinganallur', 'OMR'],
+  ['Porur', 'Porur Junction', ''],
+  ['Broadway', 'Broadway', 'Parrys'],
+  ['Thiruvanmiyur', 'Thiruvanmiyur Bus Stand', ''],
+  ['Red Hills', 'Redhills Bus Terminus', ''],
+  ['Marina Beach', 'Marina Beach', ''],
+];
+
+/** Repairs the spacing and capitals of names typed by many hands. Never used as markup. */
+export function tidyName(raw: string): string {
+  return raw
+    .replace(/\b[A-Z]{4,}\b/g, (word) => word[0] + word.slice(1).toLowerCase())
+    .replace(/\b([A-Z]),(?=[A-Z]\b)/g, '$1.')
+    .replace(/\b([A-Z])[,.](?=[A-Z][a-z])/g, '$1. ')
+    .replace(/\b(MGR|Mgr|Cmbt|Iit|Bsnl|Mmda|Icici|Lic|Gh|Eb)\b/g, (word) => word.toUpperCase())
+    .replace(/ B\.T$/, ' Bus Terminus')
+    .replace(/ Or /g, ' / ')
+    .replace(/ (terminus|depot|salai|ground|stand)\b/g, (word) => word.slice(0, 2).toUpperCase() + word.slice(2));
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+interface Stops {
+  names: string[];
+  lat: Float64Array;
+  lon: Float64Array;
+}
+
+export interface Gazetteer {
+  /** Best matches for what someone typed, familiar places first. */
+  search(query: string): Place[];
+  /** Familiar places worth checking from here, nearest first. */
+  suggested(from: Point): Place[];
+  /** A readable name for a spot on the map. */
+  describe(point: Point): string;
+}
+
+export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
+  const at = (stop: number): Point => ({ lat: lat[stop], lon: lon[stop] });
+  const tidy = names.map(tidyName);
+
+  const byName = new Map<string, Place[]>();
+  tidy.forEach((name, stop) => {
+    const known = byName.get(name) ?? [];
+    const same = known.find((place) => distanceM(place, at(stop)) <= SAME_PLACE_M);
+    if (same) same.stops.push(stop);
+    else byName.set(name, [...known, { name, alias: '', stops: [stop], ...at(stop) }]);
+  });
+
+  const landmarks = LANDMARKS.flatMap(([name, marker, alias]) => {
+    const anchor = names.indexOf(marker);
+    if (anchor < 0) return [];
+    const centre = at(anchor);
+    const stops = names.flatMap((_, stop) =>
+      distanceM(centre, at(stop)) <= LANDMARK_RADIUS_M ? [stop] : [],
+    );
+    return [{ name, alias, stops, ...centre }];
+  });
+
+  const searchable = [...landmarks, ...[...byName.values()].flat()].map((place, order) => {
+    const words = `${place.name} ${place.alias}`.split(/\s+/);
+    return {
+      place,
+      order,
+      whole: squash(place.name),
+      // "nagar west" should find "Anna Nagar West", so match from the start of any word.
+      tails: words.map((_, i) => squash(words.slice(i).join(' '))),
+    };
+  });
+
+  function whereabouts(place: Place): string {
+    const others = landmarks.filter((landmark) => landmark.name !== place.name);
+    if (others.length === 0) return '';
+    const away = (landmark: Place) => distanceM(place, landmark);
+    return `near ${others.reduce((a, b) => (away(b) < away(a) ? b : a)).name}`;
+  }
+
+  return {
+    search(query) {
+      const wanted = squash(query);
+      if (!wanted) return landmarks.slice(0, RESULTS);
+      return searchable
+        .flatMap((entry) => {
+          let rank = 3;
+          if (entry.whole.startsWith(wanted)) rank = entry.order < landmarks.length ? 0 : 1;
+          else if (entry.tails.some((tail) => tail.startsWith(wanted))) rank = 2;
+          return rank < 3 ? [{ ...entry, rank }] : [];
+        })
+        .sort((a, b) => a.rank - b.rank || a.whole.length - b.whole.length || a.order - b.order)
+        .slice(0, RESULTS)
+        .map(({ place }, _, found) => {
+          const shared = found.filter((other) => other.place.name === place.name).length > 1;
+          return shared && !landmarks.includes(place) ? { ...place, hint: whereabouts(place) } : place;
+        });
+    },
+    suggested(from) {
+      return landmarks
+        .filter((place) => distanceM(from, place) > TOO_NEAR_M)
+        .slice(0, LISTED)
+        .sort((a, b) => distanceM(from, a) - distanceM(from, b));
+    },
+    describe(point) {
+      const known = landmarks.find((place) => distanceM(point, place) <= LANDMARK_RADIUS_M);
+      if (known) return known.name;
+      let nearest = 0;
+      let metres = Infinity;
+      names.forEach((_, stop) => {
+        const away = distanceM(point, at(stop));
+        if (away < metres) [nearest, metres] = [stop, away];
+      });
+      return metres <= NEAR_M ? `Near ${tidy[nearest]}` : 'Pin on the map';
+    },
+  };
+}

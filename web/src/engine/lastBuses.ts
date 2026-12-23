@@ -1,3 +1,4 @@
+import { TRANSFER_BUFFER_S } from './scan.ts';
 import type { Mode, StopWalk, Timetable } from './types.ts';
 
 export interface LastBus {
@@ -37,4 +38,9 @@ export function lastBuses(timetable: Timetable, near: StopWalk[], mode: Mode): L
     best.set(key, { time, route, place, stop: stops.name[stopOf[i]], walkSeconds });
   }
   return [...best.values()].sort((a, b) => b.time - a.time || a.walkSeconds - b.walkSeconds);
+}
+
+/** Whether someone setting off now can still be at the stop in time. */
+export function canCatch(bus: LastBus, mode: Mode, depart: number): boolean {
+  return bus.time >= (mode === 'leave' ? depart + bus.walkSeconds + TRANSFER_BUFFER_S : depart);
 }

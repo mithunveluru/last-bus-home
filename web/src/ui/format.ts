@@ -34,20 +34,30 @@ export interface Reading {
   walkable: number;
 }
 
-/** The headline as one sentence, for reading and for screen readers. */
-export function describe(reading: Reading): string {
-  const { mode, depart, maxTravel, now, baseline, walkable } = reading;
+/** The answer in one plain sentence. */
+export function headline({ mode, depart, now, baseline, walkable }: Reading): string {
   const time = clock(depart);
-  const stops = `${wholeNumber(now.stops)} ${now.stops === 1 ? 'stop' : 'stops'}`;
+  const leaving = mode === 'leave';
   if (now.stops <= walkable) {
-    return mode === 'leave'
-      ? `At ${time} no bus from here takes you beyond the ${stops} you can walk to.`
-      : `Leaving at ${time}, only the ${stops} within a walk of home get you back in time.`;
+    return leaving ? `At ${time} there is no bus to catch from here.` : `Set off at ${time} and no bus gets you home.`;
   }
   const percent = percentOf(now, baseline);
-  const share = percent === undefined ? '' : `, ${percent}% of what you could at 8:00 pm`;
-  const reach = `${stops}, ${area(now.areaKm2)} km²${share}`;
-  return mode === 'leave'
-    ? `At ${time} you can reach ${reach}.`
-    : `Leaving at ${time}, you can get home within ${maxTravel / 60} minutes from ${reach}.`;
+  if (percent === undefined || now === baseline || percent === 100) {
+    return leaving
+      ? `At ${time} you can reach ${area(now.areaKm2)} km² of Chennai by bus.`
+      : `Set off at ${time} and you can get home from ${area(now.areaKm2)} km² of Chennai.`;
+  }
+  if (percent > 100) {
+    return leaving
+      ? `At ${time} you can reach a little more than at 8 pm.`
+      : `Set off at ${time} and you can get home from a little further out than at 8 pm.`;
+  }
+  return leaving
+    ? `At ${time} you can reach ${percent}% of the area you could at 8 pm.`
+    : `Set off at ${time} and you can get home from ${percent}% of the area you could at 8 pm.`;
+}
+
+export function detail({ now, maxTravel }: Reading): string {
+  const stops = `${wholeNumber(now.stops)} ${now.stops === 1 ? 'stop' : 'stops'}`;
+  return `${stops} and ${area(now.areaKm2)} km² within ${maxTravel / 60} minutes, walking included.`;
 }

@@ -4,118 +4,147 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="origin" />
-    <meta name="theme-color" content="#10141f" />
+    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
-      content="See how much of Chennai you can still reach by MTC bus as the evening goes from 8 pm to midnight."
+      content="Check how far Chennai's MTC buses can still take you tonight, and when you need to leave to get home."
     />
-    <title>Last Bus Home: how far Chennai's buses take you at night</title>
+    <title>Last Bus Home: how late can you leave in Chennai?</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   </head>
   <body>
     <main id="app" aria-busy="true">
+      <header class="top">
+        <h1>
+          <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+            <path class="mark-pin" d="M14 27s10-10.200 10-16.500a10 10 0 0 0-20 0C4 16.800 14 27 14 27z" />
+            <path class="mark-moon" d="M17.800 13.100a5 5 0 0 1-6.400-6.500 5 5 0 1 0 6.400 6.500z" />
+          </svg>
+          Last Bus Home
+        </h1>
+        <button id="open-info" class="quiet" type="button">About the data</button>
+      </header>
+
+      <div class="ask">
+        <form id="options">
+          <fieldset class="modes">
+            <legend class="hidden">What do you want to know?</legend>
+            <label><input type="radio" name="mode" value="leave" checked /><span>Leave from here</span></label>
+            <label><input type="radio" name="mode" value="home" /><span>Get me home</span></label>
+          </fieldset>
+        </form>
+        <div class="field">
+          <label id="from-label" for="from">Leaving from</label>
+          <input id="from" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            aria-autocomplete="list" aria-expanded="false" aria-controls="from-list" placeholder="Search for a stop or area" disabled />
+          <button id="locate" type="button" aria-label="Use my location" title="Use my location">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="12" r="6.500" /><circle class="solid" cx="12" cy="12" r="2.500" />
+              <path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22" />
+            </svg>
+          </button>
+          <ul id="from-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
+        </div>
+        <p id="from-message" class="message" role="status" hidden></p>
+      </div>
+
       <div class="stage">
         <div id="map"></div>
         <p id="notice" class="notice" role="status" hidden></p>
-        <div class="legend">
-          <span class="legend-title">Travel time</span>
-          <span class="legend-ramp"><span>0</span><i></i><span id="legend-end">90 min</span></span>
-          <span class="legend-item"><i class="lost"></i>Lost since 8 pm</span>
-          <span class="legend-item"><i class="dot"></i>Stop in reach</span>
-          <span class="legend-item"><i class="dot off"></i>Stop out of reach</span>
-        </div>
         <button id="pin" type="button" aria-label="Pin. Use the arrow keys to move it." hidden>
-          <svg viewBox="0 0 32 42" width="32" height="42" aria-hidden="true">
-            <path d="M16 41C16 41 30 25.5 30 15.5A14 14 0 0 0 2 15.5C2 25.5 16 41 16 41Z" />
-            <circle cx="16" cy="15.5" r="5.5" />
+          <svg viewBox="0 0 36 46" width="36" height="46" aria-hidden="true">
+            <path d="M18 44S33 28.500 33 17.500a15 15 0 0 0-30 0C3 28.500 18 44 18 44Z" />
+            <circle cx="18" cy="17.500" r="5.500" />
           </svg>
         </button>
       </div>
 
-      <section class="panel" aria-label="Reach and controls">
-        <header>
-          <h1>Last Bus Home</h1>
-          <button id="open-info" class="link" type="button">About the data</button>
-        </header>
-
-        <p id="status" class="status" role="status">Loading the timetable</p>
-
-        <div class="reading">
-          <p class="big">
-            <strong id="percent">–</strong>
-            <span id="percent-label">of your 8 pm reach</span>
-          </p>
-          <p id="sentence" aria-live="polite">
-            Tap the map or drag the pin to choose where you are, then move the clock.
-          </p>
+      <section id="evening" class="evening" aria-label="Time of departure">
+        <button id="play" type="button" aria-label="Play the evening" data-playing="false" disabled>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path class="icon-play" d="M8 5v14l11-7z" />
+            <path class="icon-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" />
+          </svg>
+        </button>
+        <label class="when" for="slider"><span>Leave at</span> <b id="time">8:00 pm</b></label>
+        <div class="key">
+          <span class="key-ramp"><i></i><span id="legend-end">Within 90 min</span></span>
+          <span><i class="lost"></i>Lost since 8 pm</span>
         </div>
-
-        <div class="clock">
-          <button id="play" type="button" aria-label="Play the evening" data-playing="false" disabled>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path class="icon-play" d="M7 4.5v15l12-7.5z" />
-              <path class="icon-pause" d="M6 5h4v14H6zM14 5h4v14h-4z" />
-            </svg>
-          </button>
-          <div class="track">
-            <div class="track-head">
-              <label for="slider">Leaving at <b id="time">8:00 pm</b></label>
-              <span id="chart-peak"></span>
-            </div>
-            <svg id="chart" viewBox="0 0 480 72" preserveAspectRatio="none" role="img" aria-label="Area against departure time">
-              <path id="chart-fill" />
-              <path id="chart-line" />
-              <line id="chart-marker" y1="0" y2="72" x1="0" x2="0" />
-            </svg>
-            <input id="slider" type="range" min="0" max="48" step="1" value="0" disabled />
-            <div class="ticks" aria-hidden="true">
-              <span>8 pm</span><span>9</span><span>10</span><span>11</span><span>12 am</span>
-            </div>
+        <div class="track">
+          <svg id="chart" viewBox="0 0 480 60" preserveAspectRatio="none" role="img" aria-label="Area in reach against departure time">
+            
+            <path id="chart-fill" />
+            <path id="chart-line" />
+            <line id="chart-marker" y1="0" y2="60" x1="0" x2="0" />
+          </svg>
+          <input id="slider" type="range" min="0" max="48" step="1" value="0" disabled />
+          <div class="ticks" aria-hidden="true">
+            <span>8 pm</span><span>9 pm</span><span>10 pm</span><span>11 pm</span><span>12 am</span>
           </div>
         </div>
+      </section>
 
-        <form id="options">
-          <fieldset>
-            <legend>Direction</legend>
-            <label><input type="radio" name="mode" value="leave" checked /><span>Leave from here</span></label>
-            <label><input type="radio" name="mode" value="home" /><span>Get me home</span></label>
-          </fieldset>
-          <fieldset>
-            <legend>Longest trip</legend>
-            <label><input type="radio" name="max" value="3600" /><span>60 min</span></label>
-            <label><input type="radio" name="max" value="5400" checked /><span>90 min</span></label>
-            <label><input type="radio" name="max" value="7200" /><span>120 min</span></label>
-          </fieldset>
-        </form>
+      <div class="results">
+        <p id="status" class="message" role="status">Loading the timetable</p>
+        <div id="reading" aria-live="polite">
+          <p id="answer">Search for where you are, or move the pin.</p>
+          <p id="sentence"></p>
+        </div>
 
-        <section class="buses" aria-labelledby="buses-heading">
-          <h2 id="buses-heading">Last buses from near the pin</h2>
-          <p class="hint">Final scheduled bus of each route up to about 2:00 am, where this timetable ends. Some routes run on after that.</p>
+        <fieldset class="limit" form="options">
+          <legend>Longest trip you would make</legend>
+          <label><input type="radio" name="max" value="3600" form="options" /><span>60 min</span></label>
+          <label><input type="radio" name="max" value="5400" form="options" checked /><span>90 min</span></label>
+          <label><input type="radio" name="max" value="7200" form="options" /><span>120 min</span></label>
+        </fieldset>
+
+        <section id="places-section" aria-labelledby="places-heading">
+          <h2 id="places-heading">Can I still get to</h2>
+          <div class="field small">
+            <label class="hidden" for="add-place">Check another place</label>
+            <input id="add-place" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+              aria-autocomplete="list" aria-expanded="false" aria-controls="add-place-list" placeholder="Check another place" disabled />
+            <ul id="add-place-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
+          </div>
+          <table>
+            <thead>
+              <tr><th scope="col">Place</th><th id="places-arrive" scope="col">Arrive</th><th scope="col">Last chance</th></tr>
+            </thead>
+            <tbody id="places"></tbody>
+          </table>
+        </section>
+
+        <section aria-labelledby="buses-heading">
+          <h2 id="buses-heading">Last buses from here</h2>
+          <p class="hint">The final bus on each route that you can still walk to in time, next to go first. The timetable here ends at about 2 am, and some routes run on after that.</p>
           <ol id="buses"></ol>
-          <button id="more-buses" class="link" type="button" hidden></button>
+          <button id="more-buses" class="quiet" type="button" hidden></button>
         </section>
 
         <p class="source">
-          Scheduled timetable, collected April 2026 by a community project. Not live, and not checked
-          against running buses.
+          <strong>Check before you rely on this.</strong> Times come from a scheduled timetable,
+          collected April 2026 by a community project. They are not live and have not been checked
+          against running buses. This is an independent project, not an MTC service.
         </p>
-      </section>
+      </div>
     </main>
 
     <dialog id="info" aria-labelledby="info-title">
       <div class="info-head">
         <h2 id="info-title">About the data</h2>
-        <button id="close-info" class="link" type="button">Close</button>
+        <button id="close-info" class="quiet" type="button">Close</button>
       </div>
       <p>
-        This shows how fast Chennai's bus network winds down at night. It is not a journey planner.
-        Do not rely on it to catch a bus.
+        This shows how Chennai's bus network winds down at night. It is not a journey planner, and
+        it is not run by MTC. Confirm your bus before you depend on it.
       </p>
-      <h3>How reach is worked out</h3>
+      <h3>How it works things out</h3>
       <ul>
         <li>You walk up to 10 minutes from the pin to a stop, ride and change MTC buses, then walk up to 10 minutes from any stop you reach. The whole trip fits in the limit you choose.</li>
         <li>You are at a stop at least 1 minute before a bus leaves. You can change to another stop up to 5 minutes away on foot.</li>
         <li>Walking is 4.5 km/h along a path 1.3 times the straight line.</li>
+        <li>"Last chance" is the latest departure, checked every 5 minutes from 8 pm to 12 am, that still works within your limit. For an area such as Adyar it means any stop within about 450 m of its centre.</li>
         <li>"Get me home" turns this around. The pin is home, and the map shows where you could set off at the chosen time and still be home within the limit.</li>
         <li>Dots are real stops. The shaded area is an estimate: a walking circle around each stop you reach, measured on a 100 m grid. It can cover water or land you cannot cross.</li>
         <li>The percentage compares shaded area with 8:00 pm from the same pin. It can rise when a bus falls just inside the limit.</li>
@@ -133,17 +162,18 @@
       </ul>
       <h3>Privacy</h3>
       <p>
-        Reach is computed on your device and the pin's coordinates are never sent. The background map
-        is downloaded from OpenFreeMap, which can see which map area you view. A link you share
-        contains the pin.
+        Everything is worked out on your device. Your location and searches are never sent. The
+        background map comes from OpenFreeMap, which can see which map area you view. A link you
+        share contains the pin.
       </p>
       <h3>Credits</h3>
       <p>
         Timetable compiled by
         <a href="https://github.com/ungalsoththu/ChennaiGTFS" rel="noopener">UngalSoththu / ChennaiGTFS</a>
-        from MTC Chennai. The compilers state
-        ODbL/PDDL for the data while their repository carries an MIT licence. Map data from
-        <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>, tiles by OpenFreeMap, schema by OpenMapTiles.
+        from MTC Chennai. The compilers state ODbL/PDDL for the data while their repository carries an
+        MIT licence. Map data from
+        <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>,
+        tiles by OpenFreeMap, schema by OpenMapTiles.
       </p>
     </dialog>
     <noscript>Last Bus Home needs JavaScript to work out your reach.</noscript>

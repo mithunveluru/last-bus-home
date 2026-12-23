@@ -1,16 +1,17 @@
-import '@fontsource/barlow/latin-400.css';
-import '@fontsource/barlow/latin-600.css';
-import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource-variable/anek-latin/wght.css';
 import './app.css';
 import { departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
-import type { Mode } from '../engine/types.ts';
+import { clockTime } from '../engine/reach.ts';
+import type { Mode, Point } from '../engine/types.ts';
 import type { Frame, Nearby, Ready, Request, Response } from '../worker/messages.ts';
 import { clearChart, drawChart, moveMarker } from './chart.ts';
 import { byId } from './dom.ts';
 import { clock } from './format.ts';
-import { readLink, type View, writeLink } from './link.ts';
+import { readLink, REGION, type View, writeLink } from './link.ts';
 import type { ReachMap } from './map.ts';
-import { showLastBuses, showNoService, showReading } from './panel.ts';
+import { showLastBuses, showNoService, showPlaces, showReading } from './panel.ts';
+import { createGazetteer, type Gazetteer, type Place } from './places.ts';
+import { createSearch } from './search.ts';
 
 const SWEEP_MS = 10_000;
 const LINK_DELAY_MS = 400;
@@ -21,7 +22,14 @@ const time = byId('time');
 const status = byId('status');
 const notice = byId('notice');
 const sentence = byId('sentence');
+const reading = byId('reading');
 const legendEnd = byId('legend-end');
+const fromInput = byId<HTMLInputElement>('from');
+const fromLabel = byId('from-label');
+const placeInput = byId<HTMLInputElement>('add-place');
+const fromMessage = byId('from-message');
+const answer = byId('answer');
+const placesSection = byId('places-section');
 const info = byId<HTMLDialogElement>('info');
 const options = byId<HTMLFormElement>('options');
 const app = byId('app');
@@ -38,6 +46,12 @@ let frame: Frame | undefined;
 let frameInFlight = false;
 let playing = 0;
 let linkTimer = 0;
+let gazetteer: Gazetteer | undefined;
+let lastStep: Int8Array | undefined;
+/** The name shown for the pin: what was searched for, or the nearest stop. */
+let fromName = '';
+const added: Place[] = [];
+let framed = false;
 
 function setStatus(message: string) {
   status.textContent = message;
@@ -65,7 +79,8 @@ function showControls() {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[type=radio]')) {
     input.checked = input.value === (input.name === 'mode' ? view.mode : String(view.maxTravel));
   }
-  legendEnd.textContent = `${view.maxTravel / 60} min`;
+  legendEnd.textContent = `Within ${view.maxTravel / 60} min`;
+  fromLabel.textContent = view.mode === 'leave' ? 'Leaving from' : 'Home';
   showTime();
 }
 
@@ -80,6 +95,7 @@ function newTrip() {
   tripId++;
   frame = undefined;
   nearby = undefined;
+  lastStep = undefined;
   frameInFlight = true;
   app.setAttribute('aria-busy', 'true');
   clearChart();
@@ -88,8 +104,48 @@ function newTrip() {
   saveLink();
 }
 
+function setPin(point: Point, name?: string) {
+  view.lat = point.lat;
+  view.lon = point.lon;
+  fromName = name ?? gazetteer?.describe(point) ?? '';
+  if (document.activeElement !== fromInput) fromInput.value = fromName;
+  fromMessage.hidden = true;
+  newTrip();
+}
+
+function visitPlace(place: Place) {
+  // On a phone the map may have scrolled away.
+  byId('map').scrollIntoView({ block: 'nearest' });
+  map?.visit(place.stops);
+}
+
+function renderPlaces() {
+  if (!frame || !gazetteer) return;
+  const { travel, step } = frame;
+  // With no bus near the pin, every row would say the same thing.
+  placesSection.hidden = nearby?.walkable === 0;
+  const suggested = gazetteer.suggested(view).filter(({ name }) => !added.some((p) => p.name === name));
+  const rows = [...added, ...suggested].map((place) => {
+    const used = Math.min(...place.stops.map((stop) => travel[stop]));
+    const reachable = used !== Infinity;
+    const last = lastStep;
+    return {
+      place,
+      reachable,
+      arrive:
+        reachable && view.mode === 'leave'
+          ? clockTime(view.mode, departureAt(step), view.maxTravel, used)
+          : undefined,
+      lastStep: last && Math.max(...place.stops.map((stop) => last[stop])),
+    };
+  });
+  showPlaces(rows, view.mode, step, visitPlace);
+}
+
 function render() {
   if (!frame || !nearby) return;
+  renderPlaces();
+  showLastBuses(nearby.lastBuses, view.mode, departureAt(frame.step));
   if (nearby.walkable === 0) {
     showNoService(nearby.nearestStopM);
     return;
@@ -104,6 +160,14 @@ function render() {
   });
 }
 
+/** The first view frames the whole reach. After that the map is the user's to move. */
+function showOnMap() {
+  if (!map || !frame) return;
+  map.show(frame, view);
+  if (!framed) map.frame();
+  framed = true;
+}
+
 function setStep(step: number) {
   view.step = step;
   showTime();
@@ -116,7 +180,7 @@ function stopPlaying() {
   playing = 0;
   play.setAttribute('aria-label', 'Play the evening');
   play.dataset.playing = 'false';
-  sentence.setAttribute('aria-live', 'polite');
+  reading.setAttribute('aria-live', 'polite');
 }
 
 function startPlaying() {
@@ -124,7 +188,7 @@ function startPlaying() {
   play.setAttribute('aria-label', 'Pause');
   play.dataset.playing = 'true';
   // Announcing every step would bury a screen reader user.
-  sentence.setAttribute('aria-live', 'off');
+  reading.setAttribute('aria-live', 'off');
   playing = window.setInterval(() => {
     setStep(view.step + 1);
     if (view.step === STEP_COUNT - 1) stopPlaying();
@@ -135,15 +199,20 @@ function showFailure(message: string) {
   console.error(message);
   stopPlaying();
   setStatus('The timetable could not be loaded. Check your connection and reload the page.');
+  answer.textContent = '';
   sentence.textContent = '';
+  fromInput.disabled = true;
+  placeInput.disabled = true;
   app.setAttribute('aria-busy', 'false');
   slider.disabled = true;
   play.disabled = true;
   for (const input of options.elements) (input as HTMLInputElement).disabled = true;
 }
 
-function applySweep(stats: StepStats[]) {
+function applySweep(stats: StepStats[], last: Int8Array) {
   drawChart(stats);
+  lastStep = last;
+  renderPlaces();
   app.setAttribute('aria-busy', 'false');
 }
 
@@ -155,6 +224,11 @@ worker.addEventListener('message', (event: MessageEvent<Response>) => {
   } else if (message.type === 'ready') {
     ready = message;
     map?.showStops(ready);
+    gazetteer = createGazetteer(ready);
+    fromName = gazetteer.describe(view);
+    fromInput.value = fromName;
+    fromInput.disabled = false;
+    placeInput.disabled = false;
     slider.disabled = false;
     play.disabled = false;
     setStatus('');
@@ -163,15 +237,14 @@ worker.addEventListener('message', (event: MessageEvent<Response>) => {
   } else if (message.type === 'frame') {
     frame = message;
     frameInFlight = false;
-    map?.show(frame, view);
+    showOnMap();
     render();
     requestFrame();
   } else if (message.type === 'nearby') {
     nearby = message;
-    showLastBuses(nearby, view.mode);
     render();
   } else {
-    applySweep(message.stats);
+    applySweep(message.stats, message.lastStep);
   }
 });
 
@@ -181,8 +254,10 @@ slider.addEventListener('input', () => {
 });
 play.addEventListener('click', () => (playing ? stopPlaying() : startPlaying()));
 
-options.addEventListener('change', (event) => {
+// The trip limit sits outside the form element, so its changes only bubble as far as the page.
+app.addEventListener('change', (event) => {
   const input = event.target as HTMLInputElement;
+  if (input.type !== 'radio') return;
   if (input.name === 'mode') view.mode = input.value as Mode;
   else view.maxTravel = Number(input.value);
   showControls();
@@ -197,7 +272,59 @@ window.addEventListener('hashchange', () => {
   view = readLink(location.hash);
   showControls();
   map?.movePin(view);
-  newTrip();
+  setPin(view);
+});
+
+createSearch({
+  input: fromInput,
+  list: byId('from-list'),
+  find: (query) => gazetteer?.search(query) ?? [],
+  from: () => view,
+  resting: () => fromName,
+  choose: (place) => {
+    setPin(place, place.name);
+    map?.movePin(place);
+  },
+});
+
+createSearch({
+  input: placeInput,
+  list: byId('add-place-list'),
+  find: (query) => gazetteer?.search(query) ?? [],
+  from: () => view,
+  resting: () => '',
+  choose: (place) => {
+    if (!added.some((known) => known.name === place.name)) added.unshift(place);
+    renderPlaces();
+    visitPlace(place);
+  },
+});
+
+function locationFailed(message: string) {
+  fromMessage.textContent = message;
+  fromMessage.hidden = false;
+}
+
+byId('locate').addEventListener('click', () => {
+  // Older or insecure contexts lack this, whatever the types say.
+  if (!('geolocation' in navigator)) {
+    locationFailed('This browser cannot share your location. Search for a stop instead.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      const point = { lat: coords.latitude, lon: coords.longitude };
+      const { south, north, west, east } = REGION;
+      if (point.lat < south || point.lat > north || point.lon < west || point.lon > east) {
+        locationFailed('You seem to be outside Chennai. Search for a stop instead.');
+        return;
+      }
+      setPin(point);
+      map?.movePin(point);
+    },
+    () => locationFailed('Your location is not available. Search for a stop instead.'),
+    { maximumAge: 60_000, timeout: 10_000 },
+  );
 });
 
 async function startMap() {
@@ -206,8 +333,7 @@ async function startMap() {
     const created = await createMap(
       view,
       (point) => {
-        Object.assign(view, point);
-        newTrip();
+        setPin(point);
       },
       (available) => {
         notice.textContent = 'The background map did not load. Reach results still work.';
@@ -217,7 +343,7 @@ async function startMap() {
     map = created;
     created.movePin(view);
     if (ready) created.showStops(ready);
-    if (frame) created.show(frame, view);
+    showOnMap();
   } catch (error) {
     console.error(error);
     notice.textContent =

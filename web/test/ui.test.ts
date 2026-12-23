@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { rampColour } from '../src/engine/colour.ts';
-import { lastBuses } from '../src/engine/lastBuses.ts';
+import { canCatch, lastBuses } from '../src/engine/lastBuses.ts';
 import type { Timetable } from '../src/engine/types.ts';
-import { clock, describe as sentence, type Reading } from '../src/ui/format.ts';
+import { clock, detail, headline, type Reading } from '../src/ui/format.ts';
 import { DEFAULT_VIEW, readLink, writeLink } from '../src/ui/link.ts';
 import { connectionsOf, footpathsOf } from './toy.ts';
 
@@ -26,21 +26,29 @@ describe('link', () => {
   );
 });
 
-describe('sentence', () => {
+describe('headline', () => {
   const reading: Reading = {
     mode: 'leave', depart: 81_000, maxTravel: 5400, walkable: 4,
     now: { stops: 50, areaKm2: 25 }, baseline: { stops: 100, areaKm2: 100 },
   };
-  it('states time, stops, area and share', () => {
-    expect(sentence(reading)).toBe(
-      'At 10:30 pm you can reach 50 stops, 25 km², 25% of what you could at 8:00 pm.',
-    );
+  it('compares the area with 8 pm', () => {
+    expect(headline(reading)).toBe('At 10:30 pm you can reach 25% of the area you could at 8 pm.');
+    expect(headline({ ...reading, mode: 'home' })).toContain('get home from 25% of the area');
+  });
+  it('gives stops, area and limit underneath', () => {
+    expect(detail(reading)).toBe('50 stops and 25 km² within 90 minutes, walking included.');
   });
   it('says when no bus helps', () => {
-    expect(sentence({ ...reading, now: { stops: 4, areaKm2: 2 } })).toContain('no bus from here');
+    const stuck = { ...reading, now: { stops: 4, areaKm2: 2 } };
+    expect(headline(stuck)).toContain('no bus to catch from here');
+    expect(headline({ ...stuck, mode: 'home' })).toContain('no bus gets you home');
   });
-  it('leaves the share out when there is no baseline', () => {
-    expect(sentence({ ...reading, baseline: { stops: 0, areaKm2: 0 } })).not.toContain('%');
+  it('gives the area when a share would mean nothing', () => {
+    expect(headline({ ...reading, baseline: { stops: 0, areaKm2: 0 } })).toContain('25 km²');
+    expect(headline({ ...reading, now: reading.baseline })).toContain('100 km²');
+  });
+  it('does not call more than 8 pm a loss', () => {
+    expect(headline({ ...reading, now: { stops: 120, areaKm2: 110 } })).toContain('a little more');
   });
 });
 
@@ -70,12 +78,19 @@ describe('lastBuses', () => {
   });
 });
 
+it('leaves out a bus that goes before you could walk to it', () => {
+  const bus = { time: 81_000, route: '1A', place: 'East', stop: 'A', walkSeconds: 300 };
+  expect(canCatch(bus, 'leave', 81_000 - 360)).toBe(true);
+  expect(canCatch(bus, 'leave', 81_000 - 359)).toBe(false);
+  expect(canCatch(bus, 'home', 81_000)).toBe(true);
+});
+
 describe('ramp', () => {
-  it('only gets darker, so order survives without colour vision', () => {
+  it('only gets lighter, so order survives without colour vision', () => {
     const light = Array.from({ length: 50 }, (_, i) => {
       const [r, g, b] = rampColour(i / 49);
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     });
-    expect(light.every((value, i) => i === 0 || value < light[i - 1])).toBe(true);
+    expect(light.every((value, i) => i === 0 || value > light[i - 1])).toBe(true);
   });
 });
