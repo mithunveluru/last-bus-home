@@ -29,7 +29,7 @@ Times stay as seconds of the service day and may pass 86,400. The file layout is
 
 "Get me home" uses the same scan on a mirrored timetable (`reach.ts`). Every hop is reversed, time runs backwards from the arrival deadline, and the boarding buffer moves to the alighting side.
 
-`raster.ts` paints a walking disk around each reached stop onto a 100 m grid that is square in Web Mercator, so the map can draw it as a flat image. Area is summed from the grid with the scale corrected per row.
+`raster.ts` paints a walking disk around each reached stop onto a 100 m grid that is square in Web Mercator, so the map can draw it as a flat image. `ui/painter.ts` blends one image into the next for display only. Area is summed from the grid with the scale corrected per row.
 
 ## Worker protocol
 

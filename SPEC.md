@@ -62,7 +62,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U2. Click or drag sets the pin. The pin is never sent over the network. No analytics that record coordinates.
 - U3. Slider 20:00 to 24:00 with play/pause button (full sweep in about 10 s).
 - U4. Reachable area drawn as a raster overlay: for each reachable stop, a disk of radius = remaining egress walk (capped at 10 min), unioned. Colour by arrival time (single-hue ramp, colour-blind safe). Ground lost since 8 pm is tinted faintly.
-- U5. Headline stat, updated live: "At HH:MM you can reach P% of the area you could at 8 pm", with stops, area and the travel limit beneath it. Area comes from the raster, with the method stated in an info panel.
+- U5. Headline stat, updated live beneath the chosen time: "You can still reach P% of the area you could at 8 pm", with stops, area and the travel limit under it. Area comes from the raster, with the method stated in an info panel.
 - U6. A small line chart of area vs departure time for the current pin, with a marker at the current time.
 - U7. Info panel: definitions from section 2, data provenance, licence/attribution, known limits (section 9).
 - U8. Mobile-first layout. Works at 360 px width. Slider reachable with one thumb.
@@ -70,7 +70,9 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U10. Shareable URL: lat, lon, time, max-travel in the hash, plus the mode when it is "Get me home". Nothing else.
 - U11. If the pin is more than 800 m from any stop with service after 20:00, show "No bus service within walking distance at this time" instead of an empty map.
 - U12. Search: the pin can be set by typing a stop or area, or from the device's location. Matching happens on the device.
-- U13. Places: a list of familiar areas, plus any the user adds, gives the arrival time and the last departure time that still works.
+- U13. Places: a list of familiar areas, plus any the user adds, gives the arrival time, the last departure that still works, and the next one when there is a gap.
+- U14. The slider opens at the present time in Chennai between 8 pm and midnight, unless a link gives a time.
+- U15. Motion: changes blend instead of jumping, nothing plays by itself, and prefers-reduced-motion turns all of it off.
 
 ## 7. Acceptance criteria (all must pass; a fail blocks the milestone)
 

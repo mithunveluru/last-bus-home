@@ -6,7 +6,7 @@ It shows how the scheduled MTC bus network winds down in the evening. It is not 
 
 ## What it does
 
-- Shades everywhere you can get to within 60, 90 or 120 minutes, coloured by travel time, with what you have lost since 8 pm in faint red.
+- Shades everywhere you can get to within 60, 90 or 120 minutes, coloured by travel time, with what you have lost since 8 pm in grey.
 - Answers "can I still get to T. Nagar?" for familiar areas and any stop you search for, with the arrival time and the last departure that works.
 - States the stops, area and share of your 8 pm reach at each moment, with a chart for the whole evening.
 - "Get me home" turns it around: where could you set off from and still make it back to the pin?
