@@ -1,0 +1,91 @@
+import { TOY } from '../playwright.config.ts';
+import { expect, open, test } from './fixtures.ts';
+
+const HOSTILE_STOP = '<script>alert(1)</script>';
+const HOSTILE_ROUTE = '<img src=x onerror=alert(1)>';
+
+test('markup in feed names stays plain text', async ({ page }) => {
+  let dialogs = 0;
+  page.on('dialog', (dialog) => {
+    dialogs++;
+    void dialog.dismiss();
+  });
+  await open(page, `${TOY}/#lat=13.0&lon=80.2`);
+  await expect(page.locator('#buses')).toContainText(HOSTILE_STOP);
+  await expect(page.locator('#buses .bus-route').first()).toHaveText(HOSTILE_ROUTE);
+
+  // The tooltip is the other place a stop name appears. The pin's tip marks the stop.
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.waitForTimeout(1500);
+  const box = await page.locator('#pin').boundingBox();
+  if (!box) throw new Error('pin is not on screen');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 3, { steps: 3 });
+  await expect(page.locator('.maplibregl-popup')).toContainText(HOSTILE_STOP);
+  const tooltip = page.locator('.maplibregl-popup-content');
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(16, 20, 31)');
+  await expect(tooltip).toHaveCSS('color', 'rgb(238, 241, 247)');
+
+  expect(await page.locator('#buses script, #buses img, .maplibregl-popup script').count()).toBe(0);
+  expect(await page.locator('script:not([src])').count()).toBe(0);
+  expect(dialogs).toBe(0);
+});
+
+test('the content security policy blocks inline script', async ({ page }) => {
+  await open(page);
+  const ran = await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.injected = true';
+    document.body.append(script);
+    return 'injected' in window;
+  });
+  expect(ran).toBe(false);
+});
+
+test('no request carries the pin', async ({ page }) => {
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    sent.push([request.url(), JSON.stringify(request.headers()), request.postData()].join(' '));
+  });
+  await open(page, '/#lat=13.04321&lon=80.23456');
+  await page.locator('#map').click({ position: { x: 300, y: 500 } });
+  await expect(page).not.toHaveURL(/13\.04321/);
+  await page.locator('#slider').fill('30');
+  await page.getByRole('radio', { name: 'Get me home' }).check();
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  const link = new URLSearchParams(new URL(page.url()).hash.slice(1));
+
+  expect(sent.length).toBeGreaterThan(5);
+  const pins = ['13.04321', '80.23456', link.get('lat') ?? '', link.get('lon') ?? ''];
+  for (const coordinate of pins) {
+    // Three decimals is about 100 m, so a rounded pin would be caught too.
+    const rough = coordinate.slice(0, 6);
+    expect(rough).toHaveLength(6);
+    expect(sent.filter((request) => request.includes(rough))).toEqual([]);
+  }
+  const hosts = new Set(sent.map((request) => new URL(request.split(' ')[0]).host));
+  hosts.delete('127.0.0.1:4173');
+  hosts.delete('tiles.openfreemap.org');
+  hosts.delete('');
+  expect([...hosts]).toEqual([]);
+  expect(await page.context().cookies()).toEqual([]);
+});
+
+test('missing data is reported', async ({ page }) => {
+  await page.route('**/data/connections.bin.gz', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/');
+  await expect(page.locator('#status')).toContainText('could not be loaded');
+  await expect(page.locator('#slider')).toBeDisabled();
+});
+
+test('corrupt data is reported', async ({ page }) => {
+  await page.route('**/data/connections.bin.gz', (route) => route.fulfill({ body: 'nonsense' }));
+  await page.goto('/');
+  await expect(page.locator('#status')).toContainText('could not be loaded');
+});
+
+test('results still work when the basemap is down', async ({ page }) => {
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+  await open(page);
+  await expect(page.locator('#notice')).toContainText('background map did not load');
+  await expect(page.locator('#percent')).toHaveText('100%');
+});
