@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rampColour } from '../src/engine/colour.ts';
 import { canCatch, lastBuses } from '../src/engine/lastBuses.ts';
 import type { Timetable } from '../src/engine/types.ts';
-import { clock, detail, headline, outlook, type Reading } from '../src/ui/format.ts';
+import { clock, detail, headline, outlook, type Reading, wholeNumber } from '../src/ui/format.ts';
 import { createCurve } from '../src/ui/curve.ts';
 import { DEFAULT_VIEW, readLink, stepNow, writeLink } from '../src/ui/link.ts';
 import { connectionsOf, footpathsOf } from './toy.ts';
@@ -57,6 +57,10 @@ describe('headline', () => {
   it('does not call more than 8 pm a loss', () => {
     expect(headline({ ...reading, now: { stops: 120, areaKm2: 110 } })).toContain('a little more');
   });
+});
+
+it('groups thousands', () => {
+  expect([7, 999, 1492, 12_345.6].map(wholeNumber)).toEqual(['7', '999', '1,492', '12,346']);
 });
 
 describe('outlook', () => {

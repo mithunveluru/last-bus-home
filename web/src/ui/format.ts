@@ -12,7 +12,9 @@ export function clock(serviceSeconds: number): string {
   return `${hour % 12 || 12}:${pad} ${hour < 12 ? 'am' : 'pm'}`;
 }
 
-export const wholeNumber = (value: number) => Math.round(value).toLocaleString('en-IN');
+/** Counts here stay below a lakh. The browser's own formatter takes 40 ms or more to start. */
+export const wholeNumber = (value: number) =>
+  String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, ',');
 
 export function area(km2: number): string {
   return km2 < 10 ? km2.toFixed(1) : wholeNumber(km2);

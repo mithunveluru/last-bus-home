@@ -14,6 +14,8 @@ export interface Place extends Point {
 /** Stops with one name that are this close together are the same place. */
 const SAME_PLACE_M = 700;
 const LANDMARK_RADIUS_M = 450;
+/** More than the radius above, in degrees of latitude. Spares most stops the full sum. */
+const NEARBY_DEG = 0.005;
 /** A landmark this near the pin is not worth listing as somewhere to go. */
 const TOO_NEAR_M = 1500;
 /** Beyond this the nearest stop says little about where the pin is. */
@@ -73,36 +75,42 @@ export interface Gazetteer {
 
 export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
   const at = (stop: number): Point => ({ lat: lat[stop], lon: lon[stop] });
-  const tidy = names.map(tidyName);
-
-  const byName = new Map<string, Place[]>();
-  tidy.forEach((name, stop) => {
-    const known = byName.get(name) ?? [];
-    const same = known.find((place) => distanceM(place, at(stop)) <= SAME_PLACE_M);
-    if (same) same.stops.push(stop);
-    else byName.set(name, [...known, { name, alias: '', stops: [stop], ...at(stop) }]);
-  });
 
   const landmarks = LANDMARKS.flatMap(([name, marker, alias]) => {
     const anchor = names.indexOf(marker);
     if (anchor < 0) return [];
     const centre = at(anchor);
     const stops = names.flatMap((_, stop) =>
-      distanceM(centre, at(stop)) <= LANDMARK_RADIUS_M ? [stop] : [],
+      Math.abs(lat[stop] - centre.lat) < NEARBY_DEG &&
+      distanceM(centre, at(stop)) <= LANDMARK_RADIUS_M
+        ? [stop]
+        : [],
     );
     return [{ name, alias, stops, ...centre }];
   });
 
-  const searchable = [...landmarks, ...[...byName.values()].flat()].map((place, order) => {
-    const words = `${place.name} ${place.alias}`.split(/\s+/);
-    return {
-      place,
-      order,
-      whole: squash(place.name),
-      // "nagar west" should find "Anna Nagar West", so match from the start of any word.
-      tails: words.map((_, i) => squash(words.slice(i).join(' '))),
-    };
-  });
+  /** Built on the first search, because opening the page should not wait for it. */
+  function buildIndex() {
+    const byName = new Map<string, Place[]>();
+    names.map(tidyName).forEach((name, stop) => {
+      const known = byName.get(name) ?? [];
+      const same = known.find((place) => distanceM(place, at(stop)) <= SAME_PLACE_M);
+      if (same) same.stops.push(stop);
+      else byName.set(name, [...known, { name, alias: '', stops: [stop], ...at(stop) }]);
+    });
+
+    return [...landmarks, ...[...byName.values()].flat()].map((place, order) => {
+      const words = `${place.name} ${place.alias}`.split(/\s+/);
+      return {
+        place,
+        order,
+        whole: squash(place.name),
+        // "nagar west" should find "Anna Nagar West", so match from the start of any word.
+        tails: words.map((_, i) => squash(words.slice(i).join(' '))),
+      };
+    });
+  }
+  let index: ReturnType<typeof buildIndex> | undefined;
 
   function whereabouts(place: Place): string {
     const others = landmarks.filter((landmark) => landmark.name !== place.name);
@@ -115,7 +123,8 @@ export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
     search(query) {
       const wanted = squash(query);
       if (!wanted) return landmarks.slice(0, RESULTS);
-      return searchable
+      index ??= buildIndex();
+      return index
         .flatMap((entry) => {
           let rank = 3;
           if (entry.whole.startsWith(wanted)) rank = entry.order < landmarks.length ? 0 : 1;
@@ -144,7 +153,7 @@ export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
         const away = distanceM(point, at(stop));
         if (away < metres) [nearest, metres] = [stop, away];
       });
-      return metres <= NEAR_M ? `Near ${tidy[nearest]}` : 'Pin on the map';
+      return metres <= NEAR_M ? `Near ${tidyName(names[nearest])}` : 'Pin on the map';
     },
   };
 }
