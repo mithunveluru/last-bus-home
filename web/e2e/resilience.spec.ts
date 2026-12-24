@@ -67,7 +67,7 @@ test('no request carries the pin', async ({ page }) => {
   await page.locator('#map').click({ position: { x: 750, y: 500 } });
   await expect(page).not.toHaveURL(/13\.04321/);
   await page.locator('#slider').fill('30');
-  await page.getByRole('radio', { name: 'Get me home' }).check();
+  await page.getByRole('radio', { name: 'Get home from' }).check();
   await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   const link = new URLSearchParams(new URL(page.url()).hash.slice(1));
 

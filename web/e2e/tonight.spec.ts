@@ -8,7 +8,7 @@ test('after midnight it is still tonight', async ({ page }) => {
 
 test('the time keeps up with the clock until someone picks one', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-24T16:42:00Z') });
-  await page.goto('/');
+  await page.goto('/#map');
   await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#time')).toHaveText('10:15 pm');
   await page.clock.runFor('10:00');

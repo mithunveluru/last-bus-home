@@ -100,7 +100,7 @@ test('home mode and travel limit change the answer and the link', async ({ page 
   const hour = await narrow('60 min');
   await expect(page).toHaveURL(/max=60/);
   expect(await narrow('120 min')).toBeGreaterThan(hour);
-  await page.getByRole('radio', { name: 'Get me home' }).check();
+  await page.getByRole('radio', { name: 'Get home from' }).check();
   await expect(page.locator('#answer')).toContainText('get home from');
   await expect(page.locator('#buses-heading')).toHaveText('Last buses into your area');
   await expect(page).toHaveURL(/mode=home/);

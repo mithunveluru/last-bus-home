@@ -25,7 +25,7 @@ export const test = base.extend<{ stub: undefined }>({
   ],
 });
 
-export async function open(page: Page, url = '/'): Promise<void> {
+export async function open(page: Page, url = '/#map'): Promise<void> {
   await page.goto(url);
   await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#pin')).toBeVisible();
