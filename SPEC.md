@@ -60,12 +60,12 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 
 - U1. Map: MapLibre GL JS, centred on Chennai. Basemap source must allow this use. Verify terms before launch and log in DECISIONS.md.
 - U2. Click or drag sets the pin. The pin is never sent over the network. No analytics that record coordinates.
-- U3. Slider 20:00 to 24:00 with play/pause button (full sweep in about 10 s).
+- U3. Slider 20:00 to 24:00 with play/pause button (full sweep in about 10 s). The chosen time is the largest thing on the screen.
 - U4. Reachable area drawn as a raster overlay: for each reachable stop, a disk of radius = remaining egress walk (capped at 10 min), unioned. Colour by arrival time (single-hue pale ramp, colour-blind safe). Over it, the bus network is drawn as straight links between neighbouring stops, coloured by the last step at which both ends are in reach (D24). Links already lost are thin and grey.
 - U5. Headline stat, updated live beneath the chosen time: "You can still reach P% of the area you could at 8 pm", with stops, area and the travel limit under it. Area comes from the raster, with the method stated in an info panel.
-- U6. A small line chart of area vs departure time for the current pin, with a marker at the current time.
+- U6. A small line chart of area vs departure time for the current pin. The slider is the chart: a dot runs along its baseline, with a vertical line up to the top at the chosen time.
 - U7. Info panel: definitions from section 2, data provenance, licence/attribution, known limits (section 9).
-- U8. Mobile-first layout. Works at 360 px width. Slider reachable with one thumb.
+- U8. Mobile-first layout. Works at 360 px width. Slider reachable with one thumb. On a phone the search floats over the map and a sheet slides up across it. From 860 px the panel is fixed to the right, full height, in exactly the colour of the water on the map, without a border or shadow (D25). A phone held sideways has a narrow panel on the right and the time over the map at the bottom left.
 - U9. Accessibility: keyboard-operable slider, text alternative for the stat, no information by colour alone, prefers-reduced-motion disables autoplay.
 - U10. Shareable URL: lat, lon, time, max-travel in the hash, plus the mode when it is "Get me home". Nothing else.
 - U11. If the pin is more than 800 m from any stop with service after 20:00, show "No bus service within walking distance at this time" instead of an empty map.
@@ -74,6 +74,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U14. The slider opens at the present time in Chennai between 8 pm and midnight, unless a link gives a time.
 - U15. Motion: changes blend instead of jumping, nothing plays by itself, and prefers-reduced-motion turns all of it off.
 - U16. About: the info panel opens with what the map is for, the idea behind it and who made it, with links to the maker's public profiles. The known limits stay visible; the method opens on request.
+- U17. Key: names each street colour by the last time to leave (Before 9 pm, By 10 pm, By 11 pm, After 11 pm, Past midnight), then Already gone, and the tint for ground within a 10 minute walk. It is on the map at the top left on wide screens, under the chart on phones, and hidden on a phone held sideways.
 
 ## 7. Acceptance criteria (all must pass; a fail blocks the milestone)
 

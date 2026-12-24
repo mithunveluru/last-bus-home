@@ -4,9 +4,9 @@
 
 [**Open the map: last-bus-home.mythserver7.workers.dev**](https://last-bus-home.mythserver7.workers.dev/)
 
-[![The map at 10:15 pm. Teal shows what you can still reach by bus, grey shows what you have lost since 8 pm.](docs/images/desktop.jpg)](https://last-bus-home.mythserver7.workers.dev/)
+[![The map at 10:15 pm. Each street is coloured by the last time you can leave and still reach it. Thin grey streets are already out of reach.](docs/images/desktop.jpg)](https://last-bus-home.mythserver7.workers.dev/)
 
-Chennai gets smaller at night. At 8 pm the buses can take you almost anywhere. By 11 pm, much of the city is out of range. Pick a starting point, drag the moon towards midnight, and watch it happen.
+Chennai gets smaller at night. At 8 pm the buses can take you almost anywhere. By 11 pm, much of the city is out of range. Pick a starting point, drag the time towards midnight, and watch it happen.
 
 > [!NOTE]
 > Times come from a scheduled timetable collected in April 2026. They are not live and **have not been checked against running buses**. This is an independent project, not an MTC service, so confirm your bus before you depend on it.
@@ -17,7 +17,7 @@ Chennai gets smaller at night. At 8 pm the buses can take you almost anywhere. B
 |:---:|:---:|:---:|
 | ![Reach at 8 pm](docs/images/phone-8pm.jpg) | ![Reach at 10:45 pm, much smaller](docs/images/phone-late.jpg) | ![A list of places with the time to leave by](docs/images/phone-places.jpg) |
 
-- **See how far you can get.** Teal is what you can still reach, and darker means sooner. Grey is what you have lost since 8 pm.
+- **See how far you can get.** Each street is coloured by the last time you can leave and still reach it: the darker the blue, the later. Dark pink streets run past midnight. Streets you have lost turn thin and grey.
 - **Ask about a place.** "Can I still get to Adyar?" gives you an arrival time and the latest time to leave.
 - **Turn it around.** "Get me home" shows where you could be and still make it back.
 - **Find the last buses near you**, route by route, with the walk to each stop.
@@ -27,7 +27,7 @@ Chennai gets smaller at night. At 8 pm the buses can take you almost anywhere. B
 
 1. A Python pipeline reads the published timetable, rejects trips that cannot be right, and packs the evening into under 1 MB.
 2. Your browser downloads that once. A background worker then finds the earliest arrival at every stop, for every five minutes between 8 pm and midnight.
-3. The map shades a ten minute walk around each stop you can reach in time.
+3. The map colours the streets between those stops by the last time to leave, and shades a ten minute walk around each stop you can reach in time.
 
 The routing is compared stop by stop with a second, separately written version in Python, and the tests fail if they ever disagree. For the details, see the [architecture](docs/ARCHITECTURE.md), the [specification](SPEC.md) and the [decision log](docs/DECISIONS.md).
 
@@ -62,7 +62,7 @@ The timetable comes from [UngalSoththu / ChennaiGTFS](https://github.com/ungalso
 - **Code:** MIT, see [LICENSE](LICENSE).
 - **Timetable:** not covered by that licence. Upstream states ODbL/PDDL in its README and MIT in its LICENSE file, and MTC has published no terms that we found. This repository contains no feed data; the build downloads it. Read D17 in [docs/DECISIONS.md](docs/DECISIONS.md) before publishing the built site.
 - **Map:** © OpenStreetMap contributors (ODbL), OpenMapTiles schema, tiles by [OpenFreeMap](https://openfreemap.org).
-- **Fonts:** Anek Latin, SIL Open Font License.
+- **Fonts:** Hanken Grotesk, SIL Open Font License.
 
 ## Who made it
 
