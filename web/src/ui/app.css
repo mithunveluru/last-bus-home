@@ -95,7 +95,7 @@ button {
   outline-offset: 2px;
 }
 
-/* The map is the page. On phones everything else floats over it or slides up across it. */
+/* The map is the page. On phones the search floats over it and a sheet of water slides up across it. */
 .stage {
   position: fixed;
   z-index: 0;
@@ -112,16 +112,14 @@ button {
 #ask {
   position: fixed;
   z-index: 2;
-  top: 0;
-  right: 0;
-  left: 0;
+  top: 12px;
+  right: 12px;
+  left: 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px var(--gutter) 14px;
-  border-radius: 0 0 22px 22px;
+  border-radius: var(--radius);
   background: var(--field);
-  box-shadow: 0 6px 24px rgb(13 47 63 / 0.14);
+  box-shadow: var(--float);
 }
 
 /* Lets the list of matches open over the sheet. */
@@ -135,13 +133,12 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
-  gap: 22px;
+  gap: 18px;
   margin-top: calc(100vh - var(--peek));
   margin-top: calc(100svh - var(--peek));
   padding: 0 var(--gutter) 28px;
-  border-radius: 24px 24px 0 0;
-  background: var(--field);
-  box-shadow: 0 -8px 30px rgb(13 47 63 / 0.2);
+  border-top: 1px solid var(--ink);
+  background: var(--sea);
 }
 
 .top {
@@ -1061,11 +1058,7 @@ h2 {
   border-bottom-color: var(--ink);
 }
 
-#map .maplibregl-ctrl-top-right {
-  top: 164px;
-}
-
-#map .maplibregl-ctrl-bottom-right {
+#map .maplibregl-ctrl-bottom-left {
   bottom: var(--peek);
 }
 
@@ -1253,7 +1246,7 @@ dialog li {
   cursor: pointer;
 }
 
-/* Wide screens, and phones held sideways: one card beside the map. */
+/* Wide screens, and phones held sideways: the map meets the panel as land meets the sea. */
 @media (min-width: 860px), (min-width: 600px) and (max-height: 520px) {
   html {
     scroll-padding: 0;
@@ -1263,20 +1256,22 @@ dialog li {
     position: fixed;
     z-index: 2;
     top: 0;
+    right: 0;
     bottom: 0;
-    left: 0;
     display: flex;
     flex-direction: column;
     width: 300px;
-    background: var(--field);
-    box-shadow: 0 0 30px rgb(13 47 63 / 0.18);
+    background: var(--sea);
   }
 
   #ask,
   #ask:focus-within {
     position: relative;
     z-index: 6;
+    inset: auto;
+    padding: 8px var(--gutter) 12px;
     border-radius: 0;
+    background: none;
     box-shadow: none;
   }
 
@@ -1287,42 +1282,32 @@ dialog li {
     margin: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-radius: 0;
-    box-shadow: none;
+    border: 0;
     scrollbar-width: thin;
-    scrollbar-color: #c4d0d2 transparent;
+    scrollbar-color: var(--rule) transparent;
   }
 
   .notice {
     top: 12px;
-    left: 312px;
   }
 
-  #map .maplibregl-ctrl-top-right {
-    top: 0;
-  }
-
-  #map .maplibregl-ctrl-bottom-right {
+  #map .maplibregl-ctrl-bottom-left {
     bottom: 0;
   }
 }
 
 /* Sideways phones are too short for the panel, so the evening sits over the map. */
 @media (min-width: 600px) and (max-width: 859px) and (max-height: 520px) {
-  #ask {
-    gap: 6px;
-    padding-bottom: 12px;
-  }
-
   #evening {
     position: fixed;
-    right: 12px;
+    right: 312px;
     bottom: 12px;
     top: auto;
-    left: 312px;
+    left: 12px;
     margin: 0;
     padding: 8px 16px;
-    border-radius: 18px;
+    border-radius: var(--radius);
+    box-shadow: var(--float);
   }
 
   .clock label {
@@ -1351,57 +1336,27 @@ dialog li {
     display: none;
   }
 
-  #map .maplibregl-ctrl-bottom-right {
+  #map .maplibregl-ctrl-bottom-left {
     bottom: 196px;
   }
 }
 
 @media (min-width: 860px) {
   :root {
-    --gutter: 22px;
+    --gutter: 32px;
   }
 
   #panel {
-    top: 16px;
-    bottom: 16px;
-    left: 16px;
-    width: 404px;
-    overflow: hidden;
-    border-radius: 24px;
-    box-shadow: 0 14px 50px rgb(13 47 63 / 0.26);
+    width: var(--panel);
   }
 
   #ask {
-    gap: 10px;
-    padding-top: 14px;
-    padding-bottom: 16px;
+    padding-top: 28px;
+    padding-bottom: 18px;
   }
 
-  h1 {
-    font-size: 21px;
-  }
-
-  #evening {
-    padding: 18px 24px 14px;
-    border-radius: 0;
-  }
-
-  #time {
-    font-size: 44px;
-  }
-
-  #play {
-    width: 54px;
-    height: 54px;
-  }
-
-  #answer {
-    font-size: 21px;
-  }
-
-  .notice {
-    top: 16px;
-    left: 436px;
+  #sheet {
+    padding-bottom: 24px;
   }
 }
 

@@ -1,5 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  AttributionControl,
   type CanvasSource,
   type GeoJSONSource,
   LngLatBounds,
@@ -84,7 +85,7 @@ export async function createMap(
     style: paperStyle,
     center: [start.lon, start.lat],
     zoom: 10.4,
-    attributionControl: { compact: true },
+    attributionControl: false,
     minZoom: 8.5,
     maxZoom: 16,
     maxBounds: [REGION.west - SLACK, REGION.south - SLACK, REGION.east + SLACK, REGION.north + SLACK],
@@ -95,7 +96,8 @@ export async function createMap(
   map.setPadding(insets());
   map.on('resize', () => map.setPadding(insets()));
   map.touchZoomRotate.disableRotation();
-  map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
+  map.addControl(new NavigationControl({ showCompass: false }), 'bottom-left');
   let basemapSeen = false;
   map.on('error', () => {
     // A stray missing tile is not worth a warning once the map has shown up.

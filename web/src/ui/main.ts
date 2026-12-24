@@ -364,7 +364,7 @@ function insets(): Insets {
   }
   // Held sideways, a phone shows the evening over the map instead of in the panel.
   const over = getComputedStyle(evening).position === 'fixed';
-  return { top: 0, right: 0, bottom: over ? innerHeight - box(evening).top : 0, left: box(panel).right };
+  return { top: 0, right: innerWidth - box(panel).left, bottom: over ? innerHeight - box(evening).top : 0, left: 0 };
 }
 
 async function startMap() {
