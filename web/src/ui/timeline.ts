@@ -6,24 +6,17 @@ import { animate, easeOut, still } from './motion.ts';
 
 const LAST = STEP_COUNT - 1;
 const WIDTH = 480;
-const HEIGHT = 72;
-const TOP = 12;
-const FLOOR = 6;
+const HEIGHT = 60;
 const RESHAPE_MS = 700;
-/** How quickly the moon catches up with a finger. Smaller is tighter. */
+/** How quickly the dot catches up with a finger. Smaller is tighter. */
 const FOLLOW_MS = 55;
 
-const card = byId('evening');
 const chart = byId('chart');
-const ahead = byId('chart-ahead');
-const behind = byId('chart-behind');
+const line = byId('chart-line');
 const fill = byId('chart-fill');
-const past = byId('chart-past');
-const future = byId('chart-future');
-const moon = byId('moon');
+const dot = byId('moon');
 
-let heights = new Array<number>(STEP_COUNT).fill(HEIGHT - FLOOR);
-let curve = createCurve(heights);
+let heights = new Array<number>(STEP_COUNT).fill(HEIGHT);
 let width = chart.clientWidth;
 let position = 0;
 let target = 0;
@@ -33,11 +26,7 @@ let request = 0;
 let stopReshaping: () => void = () => undefined;
 
 function place() {
-  const share = position / LAST;
-  moon.style.transform = `translate(${share * width}px, ${curve.at(position)}px)`;
-  past.setAttribute('width', String(share * WIDTH));
-  future.setAttribute('x', String(share * WIDTH));
-  card.style.setProperty('--night', share.toFixed(3));
+  dot.style.transform = `translateX(${(position / LAST) * width}px)`;
 }
 
 function tick(now: number) {
@@ -51,7 +40,7 @@ function tick(now: number) {
   place();
 }
 
-/** Moves the moon. With `stepMs` it travels at a constant speed, which suits playback. */
+/** Moves the dot. With `stepMs` it travels at a constant speed, which suits playback. */
 export function moveTo(step: number, stepMs?: number): void {
   target = step;
   speed = stepMs === undefined ? undefined : 1 / stepMs;
@@ -65,21 +54,16 @@ export function moveTo(step: number, stepMs?: number): void {
 }
 
 function drawCurve() {
-  curve = createCurve(heights);
-  const path = curve.path(WIDTH / LAST);
-  ahead.setAttribute('d', path);
-  behind.setAttribute('d', path);
+  const path = createCurve(heights).path(WIDTH / LAST);
+  line.setAttribute('d', path);
   fill.setAttribute('d', `${path}V${HEIGHT}H0Z`);
-  place();
 }
 
-/** Reshapes the curve to a new evening. */
+/** Reshapes the curve to a new evening. The baseline is no reach at all. */
 export function drawEvening(stats: StepStats[]): void {
   const most = Math.max(...stats.map((item) => item.areaKm2));
   const from = heights;
-  const to = stats.map(
-    ({ areaKm2 }) => HEIGHT - FLOOR - (most > 0 ? areaKm2 / most : 0) * (HEIGHT - FLOOR - TOP),
-  );
+  const to = stats.map(({ areaKm2 }) => HEIGHT * (1 - (most > 0 ? areaKm2 / most : 0)));
   stopReshaping();
   stopReshaping = animate(RESHAPE_MS, easeOut, (t) => {
     heights = to.map((height, i) => from[i] + (height - from[i]) * t);

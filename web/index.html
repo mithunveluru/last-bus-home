@@ -61,9 +61,8 @@
 
         <div id="sheet">
           <section id="evening" aria-label="Time of departure">
-            <div class="scene" aria-hidden="true"></div>
             <div class="clock">
-              <label for="slider"><span id="when">Leave at</span> <b id="time">8:00 pm</b></label>
+              <label for="slider"><span id="when">Leave at</span> <b id="time"><span id="figures">8:00</span><small id="half"> pm</small></b></label>
               <button id="play" type="button" aria-label="Play the evening" data-playing="false" disabled>
                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                   <path class="icon-play" d="M8 5v14l11-7z" />
@@ -76,21 +75,29 @@
               <p id="sentence"></p>
             </div>
             <div class="track">
-              <svg id="chart" viewBox="0 0 480 72" preserveAspectRatio="none" role="img" aria-label="Area in reach against departure time">
-                <defs>
-                  <clipPath id="clip-past"><rect id="chart-past" height="72" width="0" /></clipPath>
-                  <clipPath id="clip-future"><rect id="chart-future" height="72" width="480" /></clipPath>
-                </defs>
-                <path id="chart-fill" clip-path="url(#clip-future)" />
-                <path id="chart-behind" clip-path="url(#clip-past)" />
-                <path id="chart-ahead" clip-path="url(#clip-future)" />
+              <svg id="chart" viewBox="0 0 480 60" preserveAspectRatio="none" role="img" aria-label="Area in reach against departure time">
+                <path id="chart-fill" />
+                <path id="chart-line" />
               </svg>
               <input id="slider" type="range" min="0" max="48" step="1" value="0" disabled />
-              <div class="moon-path" aria-hidden="true"><i id="moon"></i></div>
+              <div class="dot-path" aria-hidden="true"><i id="moon"></i></div>
               <div class="ticks" aria-hidden="true">
                 <span>8 pm</span><span>9 pm</span><span>10 pm</span><span>11 pm</span><span>12 am</span>
               </div>
             </div>
+          </section>
+
+          <section class="key" aria-labelledby="key-heading">
+            <h2 id="key-heading">Last time to leave</h2>
+            <ul>
+              <li><i class="until-9"></i>Before 9 pm</li>
+              <li><i class="until-10"></i>By 10 pm</li>
+              <li><i class="until-11"></i>By 11 pm</li>
+              <li><i class="after-11"></i>After 11 pm</li>
+              <li><i class="past-12"></i>Past midnight</li>
+              <li><i class="street-gone"></i>Already gone</li>
+              <li><i class="walk"></i>Within a 10 minute walk</li>
+            </ul>
           </section>
 
           <p id="status" class="message" role="status"></p>
@@ -128,10 +135,6 @@
             </div>
           </div>
 
-          <div class="key">
-            <span><i></i><span id="legend-end">Within 90 min</span></span>
-            <span><i class="lost"></i>Lost since 8 pm</span>
-          </div>
           <p class="source">
             <strong>Check before you rely on this.</strong> Times come from a scheduled timetable,
             collected April 2026 by a community project. They are not live and have not been checked

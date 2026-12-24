@@ -48,14 +48,14 @@
 }
 
 html {
-  scroll-padding: 290px 0 40px;
+  scroll-padding: 300px 0 40px;
 }
 
 body {
   margin: 0;
   background: var(--land);
   color: var(--ink);
-  font: 400 16px/1.45 var(--font);
+  font: 400 16px/1.4 var(--font);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -91,8 +91,8 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--link);
-  outline-offset: 2px;
+  outline: 3px solid var(--mark);
+  outline-offset: 3px;
 }
 
 /* The map is the page. On phones the search floats over it and a sheet of water slides up across it. */
@@ -141,20 +141,15 @@ button {
   background: var(--sea);
 }
 
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 h1 {
   display: flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1;
+  letter-spacing: -0.01em;
 }
 
 .mark-pin {
@@ -166,63 +161,92 @@ h1 {
 }
 
 .quiet {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--link);
   font-size: 15px;
   font-weight: 600;
-  text-decoration: underline transparent;
-  text-underline-offset: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
-  transition: text-decoration-color var(--fade);
 }
 
 .quiet:hover {
-  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
 }
 
-/* A choice between a few options, with a marker that slides to the chosen one. */
+/* The search card has no room for the name, but screen readers still get it. */
+#ask h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Lies over the empty end of the row of tabs. */
+#open-info {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 16px;
+}
+
+#options {
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* A choice between a few options, with a line that slides under the chosen one. */
 .choice {
   position: relative;
   display: flex;
+  gap: 24px;
   min-width: 0;
   margin: 0;
-  padding: 3px;
+  padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: var(--sea);
-}
-
-.choice::before {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / var(--count, 2));
-  border-radius: 9px;
-  background: var(--field);
-  box-shadow: 0 1px 4px rgb(13 47 63 / 0.2);
-  content: '';
-  transition: transform var(--glide);
-}
-
-.choice.three {
-  --count: 3;
-}
-
-.choice:has(label:nth-of-type(2) input:checked)::before {
-  transform: translateX(100%);
-}
-
-.choice:has(label:nth-of-type(3) input:checked)::before {
-  transform: translateX(200%);
+  anchor-scope: --chosen;
 }
 
 .choice label {
   position: relative;
-  flex: 1;
+}
+
+.choice label:has(input:checked) {
+  anchor-name: --chosen;
+}
+
+.choice::after {
+  position: absolute;
+  bottom: 0;
+  left: anchor(--chosen left);
+  width: anchor-size(--chosen width);
+  height: 3px;
+  background: var(--mark);
+  content: '';
+  transition: left var(--glide), width var(--glide);
+}
+
+/* The narrowest phones would run the tabs into the About button. */
+@media (max-width: 350px) {
+  #options .choice {
+    gap: 14px;
+    font-size: 14px;
+  }
+}
+
+/* Without anchors the line still marks the choice. It just does not slide. */
+@supports not (anchor-scope: --chosen) {
+  .choice::after {
+    content: none;
+  }
+
+  .choice label:has(input:checked) {
+    box-shadow: inset 0 -3px var(--mark);
+  }
 }
 
 .choice input {
@@ -236,71 +260,69 @@ h1 {
 }
 
 .choice label span {
-  display: block;
-  padding: 9px 4px 7px;
-  border-radius: 9px;
-  color: var(--quiet);
+  display: grid;
+  align-items: center;
+  height: 44px;
   font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-  transition: color var(--fade);
-}
-
-.choice input:checked + span {
-  color: var(--ink);
+  white-space: nowrap;
 }
 
 .choice input:focus-visible + span {
-  outline: 3px solid var(--link);
+  outline: 3px solid var(--mark);
+  outline-offset: -3px;
 }
 
 .field {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--field);
-  box-shadow: inset 0 0 0 1.5px var(--rule);
-  transition: box-shadow var(--fade);
 }
 
-.field:focus-within {
-  box-shadow: inset 0 0 0 2px var(--link), 0 0 0 4px rgb(6 88 98 / 0.16);
+.field:has(input:focus-visible) {
+  outline: 3px solid var(--mark);
+  outline-offset: 3px;
+}
+
+/* In the search card the field is the card's lower half, so its outline stays inside. */
+#ask .field:has(input:focus-visible) {
+  outline-offset: -3px;
 }
 
 .field > label:not(.hidden) {
   flex: none;
-  padding: 2px 0 0 14px;
-  color: var(--quiet);
-  font-size: 15px;
+  padding-left: 16px;
+  color: var(--gone);
+  line-height: 52px;
 }
 
 .field input {
   flex: 1;
   min-width: 0;
-  height: 48px;
-  padding: 3px 12px 0 8px;
+  height: 52px;
+  padding: 0 12px;
   border: 0;
   background: none;
   outline: none;
-  font-size: 17px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 52px;
   text-overflow: ellipsis;
 }
 
 .field input::placeholder {
-  color: var(--quiet);
+  color: var(--gone);
   font-weight: 400;
   opacity: 1;
 }
 
 .field.small {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .field.small input {
-  padding-left: 14px;
-  font-size: 16px;
+  height: 48px;
+  padding-left: 16px;
 }
 
 #locate {
@@ -309,27 +331,26 @@ h1 {
   place-items: center;
   width: 44px;
   height: 44px;
-  margin-right: 2px;
+  margin-right: 6px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
   background: none;
   cursor: pointer;
-  transition: background-color var(--fade);
 }
 
-#locate:hover {
-  background: var(--sea);
+#locate:focus-visible {
+  outline-offset: -3px;
 }
 
 #locate svg {
   fill: none;
-  stroke: var(--link);
+  stroke: var(--ink);
   stroke-width: 1.8;
   stroke-linecap: round;
 }
 
 #locate .solid {
-  fill: var(--link);
+  fill: var(--ink);
   stroke: none;
 }
 
@@ -341,12 +362,12 @@ h1 {
   left: 0;
   max-height: min(330px, 50vh);
   margin: 0;
-  padding: 6px;
+  padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--field);
-  box-shadow: 0 0 0 1px var(--rule), 0 16px 40px rgb(13 47 63 / 0.24);
+  box-shadow: var(--float);
   list-style: none;
   transform-origin: top;
   animation: unfold var(--glide);
@@ -370,10 +391,9 @@ h1 {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 10px 9px;
-  border-radius: 9px;
+  min-height: 44px;
+  padding: 11px 16px;
   cursor: pointer;
-  transition: background-color 140ms ease-out;
 }
 
 .options li:hover,
@@ -388,7 +408,7 @@ h1 {
 .option-name small,
 .option-away {
   color: var(--quiet);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .option-away {
@@ -402,8 +422,11 @@ h1 {
 }
 
 .message {
-  color: var(--mark);
-  font-size: 15px;
+  font-weight: 600;
+}
+
+#from-message {
+  padding: 0 16px 12px;
 }
 
 .message:empty {
@@ -413,14 +436,14 @@ h1 {
 .notice {
   position: fixed;
   z-index: 1;
-  top: 172px;
+  top: 121px;
   left: 12px;
-  max-width: calc(100% - 80px);
-  padding: 9px 13px 7px;
-  border-radius: 12px;
+  max-width: min(320px, calc(100% - 24px));
+  padding: 9px 13px;
+  border-radius: var(--radius);
   background: var(--field);
-  font-size: 14px;
-  box-shadow: 0 2px 10px rgb(13 47 63 / 0.2);
+  font-size: 13px;
+  box-shadow: var(--float);
 }
 
 #pin {
@@ -447,7 +470,7 @@ h1 {
 }
 
 #pin path {
-  fill: var(--ink);
+  fill: var(--mark);
   stroke: var(--field);
   stroke-width: 2.5;
 }
@@ -456,115 +479,65 @@ h1 {
   fill: var(--field);
 }
 
-/* The evening: a sky that darkens as the moon is dragged along the falling line of reach. */
+/* Stays in view while the sheet scrolls, so it needs its own water to hide what passes under. */
 #evening {
-  --night: 0;
-
   position: sticky;
   z-index: 5;
   top: 0;
-  isolation: isolate;
-  overflow: hidden;
   margin: 0 calc(var(--gutter) * -1);
-  padding: 16px 20px 12px;
-  border-radius: 24px 24px 0 0;
-  background: linear-gradient(#174a5c, #2b6470 62%, #7d6a63);
-  color: #ffffff;
-}
-
-#evening::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(#07161f, #0d2f3f);
-  opacity: calc(0.35 + var(--night) * 0.65);
-  content: '';
-}
-
-/* Stars come out and the city slides past as the evening goes on. */
-.scene {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-}
-
-.scene::before,
-.scene::after {
-  position: absolute;
-  content: '';
-}
-
-.scene::before {
-  inset: 0 0 45%;
-  background-image: radial-gradient(1.2px 1.2px at 12% 22%, #fff, transparent),
-    radial-gradient(1px 1px at 27% 64%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 46% 18%, #ffe9bd, transparent),
-    radial-gradient(1px 1px at 58% 46%, #fff, transparent),
-    radial-gradient(1.2px 1.2px at 71% 12%, #fff, transparent),
-    radial-gradient(1px 1px at 79% 72%, #fff, transparent),
-    radial-gradient(1.4px 1.4px at 94% 34%, #ffe9bd, transparent),
-    radial-gradient(1px 1px at 5% 80%, #fff, transparent);
-  opacity: calc(var(--night) * 0.9);
-}
-
-.scene::after {
-  bottom: 24px;
-  left: 0;
-  width: 640px;
-  height: 104px;
-  background: url('./skyline.svg') 0 100% / 462px 104px repeat-x;
-  opacity: 0.62;
-  transform: translateX(calc(var(--night) * -90px));
+  padding: 12px var(--gutter) 10px;
+  background: var(--sea);
 }
 
 .clock {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
 }
 
 .clock label {
   display: grid;
-  line-height: 1.05;
 }
 
 #when {
-  color: #d3e2e6;
-  font-size: 15px;
+  color: var(--quiet);
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 #time {
-  font-size: 38px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+#half {
+  margin-left: 2px;
+  font-size: 22px;
+  letter-spacing: normal;
 }
 
 #play {
   display: grid;
+  flex: none;
   place-items: center;
   width: 48px;
   height: 48px;
+  margin-bottom: 4px;
+  padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.16);
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--field);
   cursor: pointer;
-  transition: background-color var(--fade), color var(--fade), transform var(--glide);
-}
-
-#play:hover {
-  background: rgb(255 255 255 / 0.26);
+  transition: transform var(--glide);
 }
 
 #play:active {
   transform: scale(0.93);
-}
-
-#play[data-playing='true'] {
-  background: var(--field);
-  color: var(--ink);
 }
 
 #play svg {
@@ -583,71 +556,67 @@ h1 {
   transform: scale(0.5);
 }
 
-#evening :focus-visible {
-  outline-color: var(--field);
-}
-
+/* Room for two lines, so the chart holds still while the evening plays. */
 #reading {
-  min-height: 72px;
+  min-height: 63px;
   margin-top: 6px;
 }
 
 #answer {
-  font-size: 19px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   text-wrap: balance;
 }
 
 #sentence {
   margin-top: 3px;
-  color: #d3e2e6;
-  font-size: 14px;
+  color: var(--quiet);
+  font-size: 13px;
+  text-wrap: balance;
+}
+
+/* The second sentence needs two lines here as well. */
+@media (max-width: 379px) {
+  #reading {
+    min-height: 81px;
+  }
 }
 
 .track {
-  position: relative;
-  margin-top: 2px;
-}
+  --chart: 46px;
 
-/* The line shares its scale with the slider, so it is inset by half of the slider's thumb. */
-#chart,
-.moon-path {
-  display: block;
-  width: calc(100% - 28px);
-  height: 72px;
-  margin: 0 14px;
+  position: relative;
+  margin-top: 10px;
 }
 
 #chart {
+  display: block;
+  width: 100%;
+  height: var(--chart);
   overflow: visible;
 }
 
-#chart path {
+#chart-line {
   fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
+  stroke: var(--after-11);
+  stroke-width: 2;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-#chart-ahead {
-  stroke: var(--field);
+#chart-fill {
+  fill: var(--field);
+  fill-opacity: 0.6;
 }
 
-#chart-behind {
-  stroke: rgb(255 255 255 / 0.4);
-}
-
-#chart #chart-fill {
-  fill: rgb(255 217 138 / 0.13);
-}
-
-/* The real slider covers the whole line. It is invisible and the moon stands in for its thumb. */
+/* The real slider covers the chart, unseen, and the dot stands in for its thumb. It is wider by
+   half a thumb at each end, so that the thumb's centre runs exactly along the line. */
 #slider {
   position: absolute;
   z-index: 1;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: -14px;
+  width: calc(100% + 28px);
   height: 100%;
   margin: 0;
   opacity: 0;
@@ -664,51 +633,63 @@ h1 {
   height: 72px;
 }
 
-.moon-path {
+.dot-path {
   position: absolute;
-  top: 0;
+  top: var(--chart);
   left: 0;
   pointer-events: none;
 }
 
 #moon {
   position: absolute;
-  top: -13px;
-  left: -13px;
-  width: 26px;
-  height: 26px;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
   will-change: transform;
 }
 
 #moon::before {
   position: absolute;
+  bottom: 14px;
+  left: 13px;
+  width: 2px;
+  height: var(--chart);
+  background: var(--mark);
+  content: '';
+}
+
+#moon::after {
+  position: absolute;
   inset: 0;
+  border: 4px solid var(--field);
   border-radius: 50%;
-  background: var(--field);
-  box-shadow: 0 0 0 5px rgb(255 217 138 / 0.22), 0 0 26px 6px rgb(255 217 138 / 0.42);
+  background: var(--mark);
+  box-shadow: var(--float);
   content: '';
   transition: transform var(--glide);
 }
 
-#slider:hover ~ .moon-path #moon::before {
-  transform: scale(1.12);
+#slider:hover ~ .dot-path #moon::after {
+  transform: scale(1.08);
 }
 
-#slider:active ~ .moon-path #moon::before {
-  transform: scale(1.3);
+#slider:active ~ .dot-path #moon::after {
+  transform: scale(1.16);
 }
 
-#slider:focus-visible ~ .moon-path #moon::before {
-  outline: 3px solid #ffffff;
-  outline-offset: 5px;
+#slider:focus-visible ~ .dot-path #moon::after {
+  outline: 3px solid var(--mark);
+  outline-offset: 3px;
 }
 
 .ticks {
   display: flex;
   justify-content: space-between;
-  margin: 2px 14px 0;
-  color: #d3e2e6;
+  margin-top: 18px;
+  color: var(--quiet);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.2;
 }
 
@@ -719,19 +700,104 @@ h1 {
   white-space: nowrap;
 }
 
+/* The outer two line up with the text around them instead. */
+.ticks span:first-child {
+  justify-content: flex-start;
+}
+
+.ticks span:last-child {
+  justify-content: flex-end;
+}
+
+/* What the colours on the map mean. Each sample sits on a chip of land, as it does on the map. */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+}
+
+.key h2 {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.key ul {
+  display: contents;
+  list-style: none;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.key i {
+  --thick: 4px;
+
+  display: grid;
+  align-items: center;
+  width: 28px;
+  height: 14px;
+  background: var(--land);
+}
+
+.key i::before {
+  height: var(--thick);
+  background: var(--colour);
+  content: '';
+}
+
+.key .until-9 {
+  --colour: var(--until-9);
+}
+
+.key .until-10 {
+  --colour: var(--until-10);
+}
+
+.key .until-11 {
+  --colour: var(--until-11);
+}
+
+.key .after-11 {
+  --thick: 5px;
+  --colour: var(--after-11);
+}
+
+.key .past-12 {
+  --thick: 6px;
+  --colour: var(--past-12);
+}
+
+.key .street-gone {
+  --thick: 1px;
+  --colour: var(--street-gone);
+}
+
+/* The middle of the ramp in engine/colour.ts. */
+.key .walk {
+  --thick: 14px;
+  --colour: rgb(201 226 218);
+
+  width: 14px;
+}
+
 h2 {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 #places {
-  margin: 8px -10px 0;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
 
 #places li {
+  border-top: 1px solid var(--rule);
   animation: arrive var(--glide);
 }
 
@@ -744,22 +810,23 @@ h2 {
 
 .place {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: 0 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
   align-items: center;
   width: 100%;
-  padding: 11px 10px 8px;
+  min-height: 46px;
+  padding: 4px 0;
   border: 0;
-  border-radius: 12px;
   background: none;
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--fade), opacity var(--glide);
+  transition: opacity var(--glide);
 }
 
-.place:hover {
-  background: var(--sea);
+.place:hover .place-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* While a new pin is worked out the old answers stay, faded, instead of flashing away. */
@@ -767,58 +834,8 @@ h2 {
   opacity: 0.45;
 }
 
-.place-mark {
-  position: relative;
-  grid-row: span 2;
-  width: 24px;
-  height: 24px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--link);
-  transition: background-color var(--glide);
-}
-
-/* A tick that folds flat into a dash when the last chance has gone. */
-.place-mark::before,
-.place-mark::after {
-  position: absolute;
-  top: 11px;
-  height: 2.4px;
-  border-radius: 2px;
-  background: #ffffff;
-  content: '';
-  transition: transform var(--glide), background-color var(--glide);
-}
-
-.place-mark::before {
-  left: 6px;
-  width: 6px;
-  transform: translate(0, 2px) rotate(45deg);
-}
-
-.place-mark::after {
-  left: 9px;
-  width: 10px;
-  transform: rotate(-50deg);
-}
-
-[data-tone='gone'] .place-mark {
-  background: #dfe6e7;
-}
-
-[data-tone='gone'] .place-mark::before,
-[data-tone='gone'] .place-mark::after {
-  background: var(--quiet);
-  transform: none;
-}
-
-[data-tone='soon'] .place-mark {
-  background: var(--mark);
-}
-
 .place-name {
   grid-row: span 2;
-  font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
   transition: color var(--glide);
@@ -828,43 +845,43 @@ h2 {
 .place-more {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  transition: color var(--glide);
 }
 
 .place-main {
+  align-self: end;
+  font-size: 15px;
   font-weight: 600;
+  transition: color var(--glide);
 }
 
 .place-more {
-  grid-column: 3;
+  grid-column: 2;
+  align-self: start;
   color: var(--quiet);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 [data-tone='gone'] :is(.place-name, .place-main) {
-  color: var(--quiet);
+  color: var(--gone);
 }
 
-[data-tone='soon'] :is(.place-main, .place-more) {
+[data-tone='soon'] .place-main {
   color: var(--mark);
 }
 
 /* Sections that open on request. The row grows, so what follows moves smoothly too. */
-.folds {
-  border-top: 1px solid var(--rule);
-}
-
 .fold {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-height: 52px;
-  padding: 4px 0 0;
+  padding: 0;
   border: 0;
+  border-top: 1px solid var(--rule);
   background: none;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   text-align: left;
   cursor: pointer;
 }
@@ -872,8 +889,8 @@ h2 {
 .fold::after {
   width: 9px;
   height: 9px;
-  margin: -6px 6px 0 auto;
-  border: solid var(--quiet);
+  margin: -6px 3px 0 auto;
+  border: solid var(--ink);
   border-width: 0 2px 2px 0;
   content: '';
   transform: rotate(45deg);
@@ -892,7 +909,6 @@ h2 {
 .fold-body {
   display: grid;
   grid-template-rows: 0fr;
-  border-bottom: 1px solid var(--rule);
   transition: grid-template-rows var(--glide);
 }
 
@@ -914,26 +930,31 @@ h2 {
 }
 
 .fold-body .choice {
-  margin: 2px 0 16px;
+  margin-bottom: 16px;
 }
 
 .hint {
   color: var(--quiet);
-  font-size: 15px;
+  font-size: 13px;
 }
 
 #buses {
-  margin: 8px 0 0;
-  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(48px, auto) minmax(0, 1fr) auto;
+  gap: 0 14px;
+  margin: 6px 0 0;
+  padding: 0 0 10px;
   list-style: none;
 }
 
+/* Rows share their columns, so that long route numbers do not push the names out of line. */
 #buses li {
   display: grid;
-  grid-template-columns: minmax(58px, auto) minmax(0, 1fr) auto;
-  gap: 12px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: start;
-  padding: 10px 0 8px;
+  padding: 6px 0;
+  line-height: 1.25;
 }
 
 #buses .bus-none {
@@ -947,18 +968,12 @@ h2 {
 
 .bus-route {
   max-width: 104px;
-  padding: 4px 8px 1px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: #ffffff;
   font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
   overflow-wrap: anywhere;
 }
 
 .bus-route small {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -968,61 +983,30 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.bus-place {
-  font-weight: 500;
+.bus-place,
+.bus-time {
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .bus-stop {
   color: var(--quiet);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .bus-time {
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
+.source,
+.byline {
   color: var(--quiet);
-  font-size: 14px;
-}
-
-.key > span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.key i {
-  width: 30px;
-  height: 10px;
-  margin-top: -3px;
-  border-radius: 5px;
-  background: linear-gradient(90deg, #065862, #18868d, #5cb6b6, #a4d9d4);
-}
-
-.key .lost {
-  background: #d3dbde;
-}
-
-.source {
-  margin-top: -8px;
-  color: var(--quiet);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .source strong {
   color: var(--ink);
   font-weight: 600;
-}
-
-.byline {
-  margin-top: -8px;
-  color: var(--quiet);
-  font-size: 14px;
 }
 
 .byline a {
@@ -1042,12 +1026,12 @@ h2 {
 }
 
 #map .maplibregl-popup-content {
-  padding: 10px 14px 8px;
-  border-radius: 12px;
+  padding: 9px 13px;
+  border-radius: var(--radius);
   background: var(--ink);
-  color: #ffffff;
+  color: var(--field);
   font: 500 15px/1.3 var(--font);
-  box-shadow: 0 8px 24px rgb(13 47 63 / 0.35);
+  box-shadow: var(--float);
 }
 
 #map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
@@ -1063,19 +1047,20 @@ h2 {
 }
 
 #map .maplibregl-ctrl-group {
-  border-radius: 12px;
-  box-shadow: 0 2px 10px rgb(13 47 63 / 0.2);
+  border-radius: var(--radius);
+  box-shadow: var(--float);
 }
 
 #map .maplibregl-ctrl-group button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
 #map .maplibregl-ctrl-attrib {
-  background-color: rgb(255 255 255 / 0.85);
+  border-radius: var(--radius);
+  background-color: var(--land);
   color: var(--quiet);
-  font: 12px/1.6 var(--font);
+  font: 13px/1.5 var(--font);
 }
 
 dialog {
@@ -1083,7 +1068,7 @@ dialog {
   max-height: 88svh;
   padding: 26px;
   border: 0;
-  border-radius: 22px;
+  border-radius: var(--radius);
   background: var(--field);
   color: var(--ink);
   opacity: 0;
@@ -1098,7 +1083,7 @@ dialog[open] {
 }
 
 dialog::backdrop {
-  background: rgb(7 22 31 / 0.55);
+  background: rgb(11 43 61 / 0.4);
   opacity: 0;
   transition: opacity var(--fade), overlay var(--glide) allow-discrete,
     display var(--glide) allow-discrete;
@@ -1143,44 +1128,30 @@ dialog li {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  height: 214px;
-  margin: -26px -26px 20px;
-  padding: 24px 26px;
-  background: url('./skyline.svg') 34% 100% / auto 150px repeat-x,
-    linear-gradient(#0d2f3f, #2b6470 72%, #a87f63);
-  color: #ffffff;
+  margin-bottom: 14px;
 }
 
 .info-head h2 {
-  max-width: 11em;
   text-wrap: balance;
-  font-size: 32px;
-  line-height: 1.05;
+  font-size: 26px;
+  line-height: 1.15;
   letter-spacing: -0.01em;
 }
 
+/* The tap area is taller than the word, so this lifts the word onto the heading's line. */
 .info-head .quiet {
-  min-height: 40px;
-  padding: 3px 16px 0;
-  border-radius: 20px;
-  background: rgb(255 255 255 / 0.16);
-  color: #ffffff;
-}
-
-.info-head :focus-visible {
-  outline-color: var(--field);
+  margin-top: -7px;
 }
 
 .lead {
   margin-bottom: 12px;
-  font-size: 19px;
-  line-height: 1.4;
+  font-size: 18px;
 }
 
 .maker {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px 14px;
+  gap: 8px 14px;
   align-items: center;
   margin-top: 10px;
 }
@@ -1190,11 +1161,9 @@ dialog li {
   place-items: center;
   width: 52px;
   height: 52px;
-  padding-top: 3px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--field);
-  font-size: 19px;
+  border-radius: var(--radius);
+  background: var(--sea);
+  font-size: 18px;
   font-weight: 700;
 }
 
@@ -1206,14 +1175,13 @@ dialog li {
 .maker strong {
   display: block;
   color: var(--ink);
-  font-size: 18px;
 }
 
 .maker ul {
   display: flex;
   grid-column: 1 / -1;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 24px;
   padding: 0;
   list-style: none;
 }
@@ -1224,17 +1192,8 @@ dialog li {
 
 .maker li a {
   display: block;
-  padding: 10px 18px 7px;
-  border-radius: 22px;
-  background: var(--sea);
+  padding: 10px 0;
   font-weight: 600;
-  text-decoration: none;
-  transition: background-color var(--fade), color var(--fade);
-}
-
-.maker li a:hover {
-  background: var(--link);
-  color: #ffffff;
 }
 
 #info summary {
@@ -1269,10 +1228,41 @@ dialog li {
     position: relative;
     z-index: 6;
     inset: auto;
-    padding: 8px var(--gutter) 12px;
-    border-radius: 0;
+  }
+
+  #ask {
+    gap: 6px;
+    padding: 12px var(--gutter);
     background: none;
     box-shadow: none;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  #ask h1,
+  #open-info {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  #options {
+    padding: 0;
+    border: 0;
+  }
+
+  #ask .field:has(input:focus-visible) {
+    outline-offset: 3px;
+  }
+
+  #from-message {
+    padding: 6px 0 0;
   }
 
   #sheet {
@@ -1305,9 +1295,17 @@ dialog li {
     top: auto;
     left: 12px;
     margin: 0;
-    padding: 8px 16px;
+    padding: 8px 20px;
     border-radius: var(--radius);
     box-shadow: var(--float);
+  }
+
+  .key {
+    display: none;
+  }
+
+  .clock {
+    align-items: center;
   }
 
   .clock label {
@@ -1318,9 +1316,15 @@ dialog li {
     font-size: 24px;
   }
 
+  #half {
+    margin: 0;
+    font-size: 16px;
+  }
+
   #play {
     width: 40px;
     height: 40px;
+    margin: 0;
   }
 
   #reading {
@@ -1328,12 +1332,18 @@ dialog li {
     margin-top: 0;
   }
 
-  #answer {
-    font-size: 16px;
-  }
-
   #sentence {
     display: none;
+  }
+
+  .track {
+    margin-top: 6px;
+  }
+
+  /* Clear of the zoom buttons. */
+  .notice {
+    left: 66px;
+    max-width: calc(100% - 378px);
   }
 
   #map .maplibregl-ctrl-bottom-left {
@@ -1351,12 +1361,78 @@ dialog li {
   }
 
   #ask {
-    padding-top: 28px;
-    padding-bottom: 18px;
+    gap: 10px;
+    padding: 20px var(--gutter) 6px;
   }
 
   #sheet {
     padding-bottom: 24px;
+  }
+
+  h2 {
+    font-size: 18px;
+  }
+
+  #time {
+    font-size: 68px;
+  }
+
+  #half {
+    font-size: 26px;
+  }
+
+  #play {
+    width: 52px;
+    height: 52px;
+    margin-bottom: 6px;
+  }
+
+  #reading {
+    min-height: 69px;
+    margin-top: 10px;
+  }
+
+  #answer {
+    font-size: 18px;
+  }
+
+  .track {
+    --chart: 60px;
+  }
+
+  .ticks {
+    margin-top: 20px;
+  }
+
+  /* Out on the map, on land. */
+  .key {
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: block;
+    padding: 26px 16px 16px 28px;
+    background: var(--land);
+  }
+
+  .key ul {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 0;
+  }
+
+  .key li {
+    gap: 10px;
+  }
+
+  /* Keeps the words in one column. */
+  .key .walk {
+    margin-right: 14px;
+  }
+
+  .notice {
+    top: 258px;
+    left: 28px;
   }
 }
 
