@@ -1,35 +1,36 @@
 # Last Bus Home
 
-**How late can you leave and still get a bus home in Chennai?**
+**When is your last bus home in Chennai?**
 
-[**Open the map: last-bus-home.mythserver7.workers.dev**](https://last-bus-home.mythserver7.workers.dev/)
+[**Open it: last-bus-home.mythserver7.workers.dev**](https://last-bus-home.mythserver7.workers.dev/)
 
-[![The map at 10:15 pm. Each street is coloured by the last time you can leave and still reach it. Thin grey streets are already out of reach.](docs/images/desktop.jpg)](https://last-bus-home.mythserver7.workers.dev/)
+[![A ride home on the map: one bus to a change, then another. Beside it, the last bus home, how long until it leaves, and three ways home.](docs/images/desktop.jpg)](https://last-bus-home.mythserver7.workers.dev/)
 
-Chennai gets smaller at night. At 8 pm the buses can take you almost anywhere. By 11 pm, much of the city is out of range. Pick a starting point, drag the time towards midnight, and watch it happen.
+Say where you are and where home is. You get the bus, the stop, the time to leave, and what to do if you miss it.
 
 > [!NOTE]
 > Times come from a scheduled timetable collected in April 2026. They are not live and **have not been checked against running buses**. This is an independent project, not an MTC service, so confirm your bus before you depend on it.
 
 ## What you can do with it
 
-| 8:00 pm | 10:45 pm | Your places |
+| Tonight | After the last bus | A night out |
 |:---:|:---:|:---:|
-| ![Reach at 8 pm](docs/images/phone-8pm.jpg) | ![Reach at 10:45 pm, much smaller](docs/images/phone-late.jpg) | ![A list of places with the time to leave by](docs/images/phone-places.jpg) |
+| ![The last bus home, with three ways to get there](docs/images/phone-8pm.jpg) | ![The last bus has gone: an auto to a stop where buses still run, or a night bus](docs/images/phone-late.jpg) | ![Places in the city with the latest time to leave each one](docs/images/phone-places.jpg) |
 
-- **See how far you can get.** Each street is coloured by the last time you can leave and still reach it: the darker the blue, the later. Dark pink streets run past midnight. Streets you have lost turn thin and grey.
-- **Ask about a place.** "Can I still get to Adyar?" gives you an arrival time and the latest time to leave.
-- **Turn it around.** "Get me home" shows where you could be and still make it back.
-- **Find the last buses near you**, route by route, with the walk to each stop.
-- **Keep your location to yourself.** Everything is worked out on your device. There are no accounts, cookies or tracking.
+- **Find your last bus home**, the last one without a change, and the next one. Each opens step by step, with a plan for every tight change.
+- **Be told when to leave.** A reminder goes into your own calendar. Close to the time, the page counts down to your bus.
+- **Miss it and still get home.** It looks for a stop a short auto ride away that still has a direct bus, or the next night bus.
+- **Plan a night out.** See how late you can stay in each part of the city, and send friends a link to work out their own way home.
+- **Watch the city shrink.** The map colours each street by the last time you can leave and still reach it. Drag the time towards midnight and they go grey.
+- **Keep your places to yourself.** Everything is worked out on your device. Home is remembered there and nowhere else. There are no accounts, cookies or tracking.
 
 ## How it works
 
 1. A Python pipeline reads the published timetable, rejects trips that cannot be right, and packs the evening into under 1 MB.
-2. Your browser downloads that once. A background worker then finds the earliest arrival at every stop, for every five minutes between 8 pm and midnight.
-3. The map colours the streets between those stops by the last time to leave, and shades a ten minute walk around each stop you can reach in time.
+2. Your browser downloads that once. A background worker finds every ride of the night worth taking between where you are and home, and what is left if you miss a change.
+3. For the map, it finds the earliest arrival at every stop, for every five minutes between 8 pm and midnight. Streets are coloured by the last time to leave, with a ten minute walk shaded around each stop you can reach in time.
 
-The routing is compared stop by stop with a second, separately written version in Python, and the tests fail if they ever disagree. For the details, see the [architecture](docs/ARCHITECTURE.md), the [specification](SPEC.md) and the [decision log](docs/DECISIONS.md).
+The map's arrival times are compared stop by stop with a second, separately written version in Python, and the rides home are checked against the map's. The tests fail if either disagrees. For the details, see the [architecture](docs/ARCHITECTURE.md), the [specification](SPEC.md) and the [decision log](docs/DECISIONS.md).
 
 Built with TypeScript, Vite, MapLibre GL JS and Python.
 

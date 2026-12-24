@@ -72,7 +72,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U7. Info panel: definitions from section 2, data provenance, licence/attribution, known limits (section 9).
 - U8. Mobile-first layout. Works at 360 px width. Slider reachable with one thumb. On a phone the search floats over the map and a sheet slides up across it. From 860 px the panel is fixed to the right, full height, in exactly the colour of the water on the map, without a border or shadow (D25). A phone held sideways has a narrow panel on the right and the time over the map at the bottom left.
 - U9. Accessibility: keyboard-operable slider, text alternative for the stat, no information by colour alone, prefers-reduced-motion disables autoplay.
-- U10. Shareable URL: lat, lon, max-travel, and the time if someone chose one, in the hash, plus the mode when it is "Get me home". Nothing else.
+- U10. Shareable URL of the map view: lat, lon, max-travel, and the time if someone chose one, in the hash, plus the mode when it is "Get home from". Nothing else.
 - U11. If the pin is more than 800 m from any stop with service after 20:00, show "No bus service within walking distance at this time" instead of an empty map.
 - U12. Search: the pin can be set by typing a stop or area, or from the device's location. Matching happens on the device. If nothing matches as typed, one wrong letter is forgiven in words of 5 to 8 letters and two in longer ones.
 - U13. Places: a list of familiar areas, plus any the user adds, gives the arrival time, the last departure that still works, and the next one when there is a gap.
@@ -80,6 +80,12 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U15. Motion: changes blend instead of jumping, nothing plays by itself, and prefers-reduced-motion turns all of it off.
 - U16. About: the info panel opens with what the map is for, the idea behind it and who made it, with links to the maker's public profiles. The known limits stay visible; the method opens on request.
 - U17. Key: names each street colour by the last time to leave (Before 9 pm, By 10 pm, By 11 pm, After 11 pm, Past midnight), then Already gone, and the tint for ground within a 10 minute walk. It is on the map at the top left on wide screens, under the chart on phones, and hidden on a phone held sideways.
+- U18. Views: Get home, Plan and Map, in a bar at the foot of a phone and in the panel on wide screens. Addresses: nothing or `#home` is Get home, `#plan` is Plan, `#map` or any link with a part of U10 is Map, which works as U1 to U17 say. `#from=lat,lon&to=lat,lon&at=HH:MM` is a shared ride, where `at` is when its first bus leaves and may pass 24:00. `#meet=lat,lon` is an invitation to a place. A link that cannot be read opens Get home. Changing the view or the screen adds a history entry and moves the focus to the new heading. Moving the slider does neither.
+- U19. Get home: two places, then the last ride of the evening, how long until its bus leaves, and at most three ways home: the next ride, the last direct one and the last one. A ride opens as steps, with what to do about each change of 10 minutes or less, and is drawn on the map. The rides of a whole night are found once per pair of places and filtered by the clock. The limit is 90 minutes, then 120 if nothing is found.
+- U20. Leaving: a reminder is a calendar file with an alert, made on the device. When a ride the user chose is 10 minutes or less away, "Leave now" opens and counts down to the bus. "On the way" says where to get off. Both follow the timetable and say so.
+- U21. Late: once no ride of the evening is left, the page offers E10's rescue, the next night bus, and the distance by road, in that order. It never shows a fare. After the last ride in the timetable, until 5 am, it says that there is none.
+- U22. Plan: familiar places and any the user adds, by the last time each still works for getting home, from the sweep. One place shows its last ride home. Friends can be sent a link to the place, which never holds a home.
+- U23. The words "last bus" are never used when E9 knows of no last ride.
 
 ## 7. Acceptance criteria (all must pass; a fail blocks the milestone)
 
@@ -99,6 +105,10 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - Escape or textContent all feed-derived text. No innerHTML with feed data. Strict Content-Security-Policy (no inline script, no eval).
 - Validate ids with the regex in P8 at build time; fail the build if any id fails after sanitising.
 - Static hosting only. No server, no cookies, no accounts.
+- Home is the only thing saved on the device (localStorage), and only once the user sets it. They can change or forget it. Where they are, the ride they chose and the places they add are kept in memory and are gone when the page closes. History entries hold the name of a screen and nothing else.
+- Home never enters the address bar by itself. It is in a link only when someone shares a ride with "Add a link" ticked. While the map's pin is at home the address stays `#map`.
+- Location is asked for only when its button is pressed, or used without asking if the browser already allows it.
+- The calendar file holds stops, routes and times but no coordinates, because calendars are often synced. "Directions" opens Google Maps with the bus stop as the destination and nothing about the user.
 - Dependencies pinned by lockfile. No postinstall scripts from unknown packages.
 
 ## 9. Known limits (must appear in the UI info panel)
