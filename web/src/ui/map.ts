@@ -23,7 +23,14 @@ import { REGION, type View } from './link.ts';
 import { animate, easeOut, still } from './motion.ts';
 import { type Change, createPainter, type Painter } from './painter.ts';
 import { tidyName } from './places.ts';
-import { FIRST_LABEL_LAYER, FIRST_ROAD_LAYER, paperStyle, STREET_COLOUR, STREET_GONE } from './style.ts';
+import {
+  FIRST_LABEL_LAYER,
+  FIRST_LAYER_OVER_REACH,
+  INK,
+  paperStyle,
+  STREET_COLOUR,
+  STREET_GONE,
+} from './style.ts';
 
 setWorkerUrl(mapWorkerUrl);
 
@@ -304,7 +311,7 @@ export async function createMap(
             'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 15, 0.45],
           },
         },
-        FIRST_ROAD_LAYER,
+        FIRST_LAYER_OVER_REACH,
       );
       network = ready.network;
       addStreets();
@@ -324,8 +331,8 @@ export async function createMap(
           minzoom: STOPS_FROM_ZOOM,
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 15, 5],
-            'circle-color': ['case', isReachable, '#ffffff', '#c3cccd'] as never,
-            'circle-stroke-color': ['case', isReachable, '#065862', '#ffffff'] as never,
+            'circle-color': ['case', isReachable, '#ffffff', STREET_GONE] as never,
+            'circle-stroke-color': ['case', isReachable, INK, '#ffffff'] as never,
             'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 15, 2],
           },
         },

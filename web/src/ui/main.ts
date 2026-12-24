@@ -1,4 +1,4 @@
-import '@fontsource-variable/anek-latin/wght.css';
+import '@fontsource-variable/hanken-grotesk/wght.css';
 import './app.css';
 import { departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
 import { lastSteps } from '../engine/network.ts';
