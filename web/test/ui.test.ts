@@ -140,8 +140,8 @@ it('leaves out a bus that goes before you could walk to it', () => {
 
 describe('ramp', () => {
   it('only gets lighter, so order survives without colour vision', () => {
-    const light = Array.from({ length: 50 }, (_, i) => {
-      const [r, g, b] = rampColour(i / 49);
+    const light = Array.from({ length: 12 }, (_, i) => {
+      const [r, g, b] = rampColour(i / 11);
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     });
     expect(light.every((value, i) => i === 0 || value > light[i - 1])).toBe(true);

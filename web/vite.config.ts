@@ -32,5 +32,10 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [contentSecurityPolicy],
   worker: { format: 'es' },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 1200,
+    // Small fonts would be inlined as data: URLs, which the policy above blocks.
+    assetsInlineLimit: (path) => (path.endsWith('.woff2') ? false : undefined),
+  },
 });

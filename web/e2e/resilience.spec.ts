@@ -2,8 +2,8 @@ import { TOY } from '../playwright.config.ts';
 import { expect, open, test } from './fixtures.ts';
 
 const HOSTILE_STOP = '<script>alert(1)</script>';
-/** The map is centred in the space to the right of the panel. */
-const PANEL_PX = 420;
+/** The map is centred in the space to the left of the panel, which is 33.4% of 1280 px wide. */
+const PANEL_PX = -427.5;
 const HOSTILE_ROUTE = '<img src=x onerror=alert(1)>';
 
 test('markup in feed names stays plain text', async ({ page }) => {
@@ -36,7 +36,7 @@ test('markup in feed names stays plain text', async ({ page }) => {
   await hover(0);
   await expect(popup).toContainText(HOSTILE_STOP);
   const tooltip = page.locator('.maplibregl-popup-content');
-  await expect(tooltip).toHaveCSS('background-color', 'rgb(13, 47, 63)');
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(11, 43, 61)');
   await expect(tooltip).toHaveCSS('color', 'rgb(255, 255, 255)');
 
   await page.locator('#from').fill('script');

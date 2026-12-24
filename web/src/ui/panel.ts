@@ -50,7 +50,7 @@ function createRow(place: Place, visit: (place: Place) => void): Row {
   const more = text('span', 'place-more', '');
   const main = text('span', 'place-main', '');
   const name = text('span', 'place-name', place.name);
-  button.append(text('span', 'place-mark', ''), name, main, more);
+  button.append(name, main, more);
   item.append(button);
   return { item, main, more };
 }

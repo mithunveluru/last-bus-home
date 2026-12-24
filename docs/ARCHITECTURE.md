@@ -31,6 +31,8 @@ Times stay as seconds of the service day and may pass 86,400. The file layout is
 
 `raster.ts` paints a walking disk around each reached stop onto a 100 m grid that is square in Web Mercator, so the map can draw it as a flat image. `ui/painter.ts` blends one image into the next for display only. Area is summed from the grid with the scale corrected per row.
 
+`network.ts` turns the timetable into the streets on the map: straight links between neighbouring stops, each with the last slider step at which both its ends are in reach.
+
 ## Worker protocol
 
 The page sends a `trip` when the pin, mode or limit changes, and a `step` when the slider moves. The worker answers with a `frame` for the current step, the `nearby` bus list, and later a `sweep` with all 49 areas for the chart. Each message carries the trip's number, so answers to an old pin are ignored. The page has at most one frame request open, so a fast drag skips steps instead of queueing them.

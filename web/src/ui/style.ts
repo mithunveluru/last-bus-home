@@ -2,9 +2,13 @@ import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
 
 const TILES = 'https://tiles.openfreemap.org';
 
-const LAND = '#f2f4f3';
-const WATER = '#cddfe4';
-const LABEL = '#51656a';
+const LAND = '#fafcfb';
+/** The panel is this colour too (--sea in app.css), so that the two read as one sheet of water. */
+export const WATER = '#d3e4ec';
+const SHALLOW = '#bcd5e0';
+export const INK = '#0b2b3d';
+const QUIET = '#35515f';
+const ROAD = '#e9eeee';
 
 const name: ExpressionSpecification = ['coalesce', ['get', 'name:en'], ['get', 'name']];
 const oneOf = (...classes: string[]): ExpressionSpecification => [
@@ -17,8 +21,24 @@ const oneOf = (...classes: string[]): ExpressionSpecification => [
 const widthBy = (...stops: number[]): ExpressionSpecification =>
   ['interpolate', ['exponential', 1.5], ['zoom'], ...stops] as unknown as ExpressionSpecification;
 
-/** Reach is drawn beneath this layer so that streets stay readable on top of it. */
-export const FIRST_ROAD_LAYER = 'roads-minor';
+/** When a street drops out of reach, by slider step: before 9 pm, by 10, by 11, later, midnight. */
+export const STREET_COLOUR: ExpressionSpecification = [
+  'step',
+  ['get', 'last'],
+  '#9cc6d0',
+  12,
+  '#5fa3b5',
+  25,
+  '#2a7d98',
+  37,
+  '#0e4f6e',
+  48,
+  '#a30f60',
+];
+export const STREET_GONE = '#c9d3d6';
+
+/** Reach is drawn beneath this layer, so that the tint never hides the coast or the roads. */
+export const FIRST_LAYER_OVER_REACH = 'shallows';
 export const FIRST_LABEL_LAYER = 'road-names';
 
 /** A pale basemap on the OpenMapTiles schema that leaves the colour to the reach layer. */
@@ -33,7 +53,7 @@ export const paperStyle: StyleSpecification = {
       type: 'fill',
       source: 'basemap',
       'source-layer': 'park',
-      paint: { 'fill-color': '#e3ece4' },
+      paint: { 'fill-color': '#f1f6f2' },
     },
     {
       id: 'water',
@@ -50,7 +70,25 @@ export const paperStyle: StyleSpecification = {
       paint: { 'line-color': WATER, 'line-width': widthBy(9, 0.5, 15, 3) },
     },
     {
-      id: FIRST_ROAD_LAYER,
+      id: FIRST_LAYER_OVER_REACH,
+      type: 'line',
+      source: 'basemap',
+      'source-layer': 'water',
+      filter: oneOf('ocean'),
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': SHALLOW, 'line-width': 8, 'line-blur': 2 },
+    },
+    {
+      id: 'coast',
+      type: 'line',
+      source: 'basemap',
+      'source-layer': 'water',
+      filter: oneOf('ocean'),
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': 1 },
+    },
+    {
+      id: 'roads-minor',
       type: 'line',
       source: 'basemap',
       'source-layer': 'transportation',
@@ -58,7 +96,7 @@ export const paperStyle: StyleSpecification = {
       filter: oneOf('minor', 'service', 'tertiary'),
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#ffffff',
+        'line-color': ROAD,
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0.35, 14, 0.9],
         'line-width': widthBy(12.5, 0.5, 16, 5),
       },
@@ -70,7 +108,7 @@ export const paperStyle: StyleSpecification = {
       'source-layer': 'transportation',
       minzoom: 10,
       filter: oneOf('rail'),
-      paint: { 'line-color': '#b4c0c2', 'line-width': widthBy(10, 0.6, 15, 1.2) },
+      paint: { 'line-color': ROAD, 'line-width': widthBy(10, 0.6, 15, 1.2) },
     },
     {
       id: 'roads-major',
@@ -80,9 +118,9 @@ export const paperStyle: StyleSpecification = {
       filter: oneOf('motorway', 'trunk', 'primary', 'secondary'),
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#ffffff',
+        'line-color': ROAD,
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.7, 12, 1],
-        'line-width': widthBy(8, 0.4, 11, 1, 16, 10),
+        'line-width': widthBy(8, 0.4, 12, 1, 16, 10),
       },
     },
     {
@@ -99,7 +137,7 @@ export const paperStyle: StyleSpecification = {
         'symbol-placement': 'line',
         'symbol-spacing': 400,
       },
-      paint: { 'text-color': LABEL, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+      paint: { 'text-color': QUIET, 'text-halo-color': LAND, 'text-halo-width': 1.5 },
     },
     {
       id: 'places',
@@ -116,8 +154,8 @@ export const paperStyle: StyleSpecification = {
         'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
       },
       paint: {
-        'text-color': '#1c3338',
-        'text-halo-color': 'rgba(255, 255, 255, 0.85)',
+        'text-color': INK,
+        'text-halo-color': LAND,
         'text-halo-width': 1.6,
       },
     },

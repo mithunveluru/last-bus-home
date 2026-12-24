@@ -1,6 +1,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  AttributionControl,
   type CanvasSource,
+  type GeoJSONSource,
   LngLatBounds,
   type MapMouseEvent,
   MercatorCoordinate,
@@ -12,7 +14,8 @@ import {
 } from 'maplibre-gl';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { clockTime } from '../engine/reach.ts';
-import { departureAt } from '../engine/sweep.ts';
+import type { Network } from '../engine/network.ts';
+import { departureAt, STEP_COUNT } from '../engine/sweep.ts';
 import type { Point } from '../engine/types.ts';
 import type { Frame, Ready } from '../worker/messages.ts';
 import { byId } from './dom.ts';
@@ -21,7 +24,14 @@ import { REGION, type View } from './link.ts';
 import { animate, easeOut, still } from './motion.ts';
 import { type Change, createPainter, type Painter } from './painter.ts';
 import { tidyName } from './places.ts';
-import { FIRST_LABEL_LAYER, FIRST_ROAD_LAYER, paperStyle } from './style.ts';
+import {
+  FIRST_LABEL_LAYER,
+  FIRST_LAYER_OVER_REACH,
+  INK,
+  paperStyle,
+  STREET_COLOUR,
+  STREET_GONE,
+} from './style.ts';
 
 setWorkerUrl(mapWorkerUrl);
 
@@ -45,6 +55,8 @@ export interface Insets {
 
 export interface ReachMap {
   showStops(ready: Ready): void;
+  /** Colours the bus network by the last step at which each link is in reach. */
+  showStreets(last: Int8Array): void;
   /** Draws a frame. `steadyMs` is the time to the next one during playback. */
   show(frame: Frame, view: View, steadyMs?: number): void;
   movePin(point: Point): void;
@@ -73,7 +85,7 @@ export async function createMap(
     style: paperStyle,
     center: [start.lon, start.lat],
     zoom: 10.4,
-    attributionControl: { compact: true },
+    attributionControl: false,
     minZoom: 8.5,
     maxZoom: 16,
     maxBounds: [REGION.west - SLACK, REGION.south - SLACK, REGION.east + SLACK, REGION.north + SLACK],
@@ -84,7 +96,8 @@ export async function createMap(
   map.setPadding(insets());
   map.on('resize', () => map.setPadding(insets()));
   map.touchZoomRotate.disableRotation();
-  map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
+  map.addControl(new NavigationControl({ showCompass: false }), 'bottom-left');
   let basemapSeen = false;
   map.on('error', () => {
     // A stray missing tile is not worth a warning once the map has shown up.
@@ -177,6 +190,61 @@ export async function createMap(
     });
   }
 
+  let network: Network | undefined;
+  let goneBefore = 0;
+
+  /**
+   * Streets are grouped into one feature per step, so moving the slider flips the state of a few
+   * features instead of rebuilding thousands of lines.
+   */
+  function markGoneStreets(step: number) {
+    for (let last = 0; last < STEP_COUNT; last++) {
+      const gone = last < step;
+      if (gone !== last < goneBefore) map.setFeatureState({ source: 'streets', id: last }, { gone });
+    }
+    goneBefore = step;
+  }
+
+  function addStreets() {
+    map.addSource('streets', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const gone = ['boolean', ['feature-state', 'gone'], false];
+    const width = (thin: number, thick: number) =>
+      ['interpolate', ['linear'], ['zoom'], 9, thin * 0.6, 11, thin, 15, thick] as never;
+    /** Close in, straight links stray from the road, so they give way to stops and streets. */
+    const visible = (when: [number, number]) =>
+      ['interpolate', ['linear'], ['zoom'], 13, ['case', gone, ...when], 15, ['case', gone, ...when.map((v) => v * 0.3)]] as never;
+    const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+    map.addLayer(
+      {
+        id: 'streets-gone',
+        type: 'line',
+        source: 'streets',
+        layout,
+        paint: {
+          'line-color': STREET_GONE,
+          'line-width': width(1, 2),
+          'line-opacity': visible([1, 0]),
+        },
+      },
+      FIRST_LABEL_LAYER,
+    );
+    map.addLayer(
+      {
+        id: 'streets',
+        type: 'line',
+        source: 'streets',
+        // The streets that last longest go on top.
+        layout: { ...layout, 'line-sort-key': ['get', 'last'] },
+        paint: {
+          'line-color': STREET_COLOUR,
+          'line-width': width(2.6, 5),
+          'line-opacity': visible([0, 1]),
+        },
+      },
+      FIRST_LABEL_LAYER,
+    );
+  }
+
   const popup = new Popup({ closeButton: false, closeOnClick: true, offset: 10 });
 
   function statusOf(stop: number, { frame, view }: { frame: Frame; view: View }): string {
@@ -245,8 +313,10 @@ export async function createMap(
             'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 15, 0.45],
           },
         },
-        FIRST_ROAD_LAYER,
+        FIRST_LAYER_OVER_REACH,
       );
+      network = ready.network;
+      addStreets();
       const features = names.map((_, stop) => ({
         type: 'Feature' as const,
         id: stop,
@@ -263,8 +333,8 @@ export async function createMap(
           minzoom: STOPS_FROM_ZOOM,
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 15, 5],
-            'circle-color': ['case', isReachable, '#ffffff', '#c3cccd'] as never,
-            'circle-stroke-color': ['case', isReachable, '#065862', '#ffffff'] as never,
+            'circle-color': ['case', isReachable, '#ffffff', STREET_GONE] as never,
+            'circle-stroke-color': ['case', isReachable, INK, '#ffffff'] as never,
             'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 15, 2],
           },
         },
@@ -272,6 +342,29 @@ export async function createMap(
       );
       addTooltip();
       map.on('zoom', markReachableStops);
+    },
+
+    showStreets(last) {
+      if (!network) return;
+      const { from, to, hubLat, hubLon } = network;
+      const lines = Array.from({ length: STEP_COUNT }, (): [number, number][][] => []);
+      last.forEach((step, link) => {
+        if (step < 0) return;
+        const [a, b] = [from[link], to[link]];
+        lines[step].push([
+          [hubLon[a], hubLat[a]],
+          [hubLon[b], hubLat[b]],
+        ]);
+      });
+      map.getSource<GeoJSONSource>('streets')?.setData({
+        type: 'FeatureCollection',
+        features: lines.map((coordinates, step) => ({
+          type: 'Feature',
+          id: step,
+          properties: { last: step },
+          geometry: { type: 'MultiLineString', coordinates },
+        })),
+      });
     },
 
     show(frame, view, steadyMs) {
@@ -284,6 +377,7 @@ export async function createMap(
       else if (steadyMs) change = { kind: 'blend', ms: steadyMs * 1.15, steady: true };
       else if (old.frame.id !== frame.id) change = { kind: 'blend', ms: 600, steady: false };
       painter?.paint(frame.pixels, change);
+      markGoneStreets(frame.step);
       markReachableStops();
     },
 

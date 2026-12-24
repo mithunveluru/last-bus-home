@@ -13,8 +13,14 @@ test('reach shrinks between 8 pm and 11:30 pm', async ({ page }) => {
 
 test('the reachable area is painted on the map', async ({ page }) => {
   await open(page);
-  const tealShare = async () => {
-    const shot = await page.locator('#map').screenshot();
+  const panel = await page.locator('#panel').boundingBox();
+  const key = await page.locator('.key').boundingBox();
+  if (!panel || !key) throw new Error('panel or key is not on screen');
+  // Only the open map. The key and the panel hold the same colours.
+  const left = key.x + key.width;
+  const clip = { x: left, y: 0, width: panel.x - left, height: panel.height };
+  const streetShare = async () => {
+    const shot = await page.screenshot({ clip });
     return page.evaluate(async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
       const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -22,17 +28,21 @@ test('the reachable area is painted on the map', async ({ page }) => {
       if (!context) return 0;
       context.drawImage(bitmap, 0, 0);
       const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-      let teal = 0;
-      for (let i = 0; i < data.length; i += 4) if (data[i + 2] > data[i] + 30) teal++;
-      return teal / (data.length / 4);
+      let street = 0;
+      // Every street colour is far stronger than the land, the walking tint and lost streets.
+      for (let i = 0; i < data.length; i += 4) {
+        const channels = data.subarray(i, i + 3);
+        if (Math.max(...channels) - Math.min(...channels) > 45) street++;
+      }
+      return street / (data.length / 4);
     }, shot.toString('base64'));
   };
   // The first view fits everything in reach, which leaves a lot of empty map around it.
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect.poll(tealShare).toBeGreaterThan(0.1);
-  const early = await tealShare();
+  await expect.poll(streetShare).toBeGreaterThan(0.1);
+  const early = await streetShare();
   await setTime(page, 42, '11:30 pm');
-  await expect.poll(tealShare).toBeLessThan(early * 0.7);
+  await expect.poll(streetShare).toBeLessThan(early * 0.5);
 });
 
 test('clicking the map moves the pin and changes the answer', async ({ page }) => {
@@ -226,20 +236,20 @@ test('opens at the present time in the evening', async ({ page }) => {
   await expect(page.locator('#when')).toHaveText('Leave now');
 });
 
-test('the moon can be dragged and settles on the chosen time', async ({ page }) => {
+test('the dot can be dragged and settles on the chosen time', async ({ page }) => {
   await open(page);
   const track = await page.locator('#slider').boundingBox();
   const start = await page.locator('#moon').boundingBox();
   if (!track || !start) throw new Error('no slider');
-  await page.mouse.move(start.x + 13, start.y + 13);
+  await page.mouse.move(start.x + 14, start.y + 14);
   await page.mouse.down();
   await page.mouse.move(track.x + track.width / 2, track.y + 30, { steps: 10 });
   await page.mouse.up();
   await expect(page.locator('#time')).toHaveText('10:00 pm');
   await expect
     .poll(async () => {
-      const moon = await page.locator('#moon').boundingBox();
-      return Math.abs((moon?.x ?? 0) + 13 - (track.x + track.width / 2));
+      const dot = await page.locator('#moon').boundingBox();
+      return Math.abs((dot?.x ?? 0) + 14 - (track.x + track.width / 2));
     })
     .toBeLessThan(2);
 });

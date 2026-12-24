@@ -72,3 +72,25 @@ The site is static files on Cloudflare's free plan, set up in wrangler.jsonc. Ru
 - The evening card shows Chennai at night: lighthouse, temple tower, Central station. It is our own drawing in one SVG file, it moves only when the time moves, and it is hidden from screen readers.
 - The info panel now says what the map is for and who made it. Known limits stay in view and the method is behind a heading.
 - The search index is built on the first search instead of at start, and thousands separators no longer load the browser's number formatter. Together they had been holding up the first second on slow phones.
+
+## D24. Draw the network, coloured by the last time to leave (2026-12-24)
+The map now draws straight links between neighbouring stops, which v1 avoided because the feed has no road shapes. Shown as a diagram, with the limit stated in the info panel, they make the end of the evening visible at a glance, which an area alone does not. Stops within a 250 m square share a point, hops over 3.2 km are left out, and the lines fade above zoom 13, where straight lines would visibly leave the road. A link counts as in reach when both its ends are, which does not prove that one bus serves it at that minute. Lines are grouped into one map feature per slider step, so moving the slider changes at most 49 feature states. The walking area stays as a pale tint, because the percentage measures it. Ground lost since 8 pm is no longer shaded: grey lines show it. Change if: the feed gains road shapes.
+
+## D25. The Bay design (2026-12-24)
+Chennai ends at the sea, so the sea now holds the controls. The panel is on the right in exactly the colour of the water on the map, with no border, shadow or rounded corner, and the coastline becomes the edge of the interface. Ink on pale surfaces does most of the work. One dark pink marks the pin, the chosen time, the selected tab, a place about to close and streets that run past midnight. This replaces the look described in D20, D21 and D23: teal, white rounded panel and round ticks. Routing, figures, wording, links, search and privacy are unchanged. Colours and other shared values are at the top of `web/src/ui/app.css`. The water colour and the street colours are repeated in `web/src/ui/style.ts`, because the map cannot read CSS, and browser tests fail if the two differ.
+
+## D26. Hanken Grotesk replaces Anek Latin (2026-12-24)
+@fontsource-variable/hanken-grotesk (OFL-1.1) replaces @fontsource-variable/anek-latin from D19. It is self-hosted for the same reason: no font host sees visitors. Its smallest file is under the size at which the build tool inlines files as data: URLs, which our security policy blocks, so font files are now never inlined. The policy itself is unchanged.
+
+## D27. No skyline, and the dot leaves the curve (2026-12-24)
+This reverses the first point of D23. The night sky, the skyline and the moon are gone, because the page has one picture and it is the map. The slider's dot runs along the baseline of the chart instead of riding on the line, with a vertical line up to the top. The baseline now stands for no reach at all.
+
+## D28. Smaller choices in the Bay design (2026-12-24)
+- Samples in the key sit on small chips of land colour. On a phone the key is on the sea, where the palest street colour and the grey would almost vanish.
+- The key's square for the walking tint is the middle of the ramp in `engine/colour.ts`. It is the one colour in the CSS that is not a shared value.
+- The chart keeps room for a two-line answer, so it does not jump while the evening plays. A one-line answer leaves a small gap.
+- The line under the selected tab is placed with CSS anchor positioning. Browsers without it still show the line, but it does not slide.
+- Error messages are bold ink, not red, because the dark pink is the only accent.
+- In the phone search card the field's focus outline is drawn inside the field, so it does not cross the tabs.
+- The walking tint still lies over the sea near the shore, as the measured area does. The coast is drawn above the tint so that the edge stays clear.
+- The coast was checked with real map tiles from the widest zoom to street level. No tile seams showed, so the ink line stays.

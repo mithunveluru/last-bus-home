@@ -1,6 +1,7 @@
-import '@fontsource-variable/anek-latin/wght.css';
+import '@fontsource-variable/hanken-grotesk/wght.css';
 import './app.css';
 import { departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
+import { lastSteps } from '../engine/network.ts';
 import { clockTime } from '../engine/reach.ts';
 import type { Mode, Point } from '../engine/types.ts';
 import type { Frame, Nearby, Ready, Request, Response } from '../worker/messages.ts';
@@ -23,7 +24,8 @@ const BESIDE = matchMedia('(min-width: 860px), (min-width: 600px) and (max-heigh
 
 const slider = byId<HTMLInputElement>('slider');
 const play = byId<HTMLButtonElement>('play');
-const time = byId('time');
+const figures = byId('figures');
+const half = byId('half');
 const when = byId('when');
 const limitValue = byId('limit-value');
 const askBar = byId('ask');
@@ -35,7 +37,6 @@ const status = byId('status');
 const notice = byId('notice');
 const sentence = byId('sentence');
 const reading = byId('reading');
-const legendEnd = byId('legend-end');
 const fromInput = byId<HTMLInputElement>('from');
 const fromLabel = byId('from-label');
 const placeInput = byId<HTMLInputElement>('add-place');
@@ -83,7 +84,10 @@ function showTime() {
   const label = clock(departureAt(view.step));
   slider.value = String(view.step);
   slider.setAttribute('aria-valuetext', label);
-  time.textContent = label;
+  // The two halves are set in different sizes. The space belongs to the smaller one.
+  const gap = label.indexOf(' ');
+  figures.textContent = label.slice(0, gap);
+  half.textContent = label.slice(gap);
   when.textContent = view.step > 0 && view.step === stepNow(new Date()) ? 'Leave now' : 'Leave at';
   moveTo(view.step, playing ? STEP_MS : undefined);
 }
@@ -93,7 +97,6 @@ function showControls() {
     input.checked = input.value === (input.name === 'mode' ? view.mode : String(view.maxTravel));
   }
   limitValue.textContent = `${view.maxTravel / 60} min`;
-  legendEnd.textContent = `Within ${view.maxTravel / 60} min`;
   fromLabel.textContent = view.mode === 'leave' ? 'Leaving from' : 'Home';
   showTime();
 }
@@ -186,6 +189,12 @@ function showOnMap() {
   framed = true;
 }
 
+/** Needs the map, the network and the sweep, which can arrive in any order. */
+function showStreetsOnMap() {
+  if (!map || !ready || !reached) return;
+  map.showStreets(lastSteps(ready.network, reached));
+}
+
 function setStep(step: number) {
   view.step = step;
   showTime();
@@ -230,6 +239,7 @@ function showFailure(message: string) {
 function applySweep(stats: StepStats[], sweep: Uint8Array) {
   drawEvening(stats);
   reached = sweep;
+  showStreetsOnMap();
   renderPlaces();
   app.setAttribute('aria-busy', 'false');
 }
@@ -356,7 +366,7 @@ function insets(): Insets {
   }
   // Held sideways, a phone shows the evening over the map instead of in the panel.
   const over = getComputedStyle(evening).position === 'fixed';
-  return { top: 0, right: 0, bottom: over ? innerHeight - box(evening).top : 0, left: box(panel).right };
+  return { top: 0, right: innerWidth - box(panel).left, bottom: over ? innerHeight - box(evening).top : 0, left: 0 };
 }
 
 async function startMap() {
@@ -376,6 +386,7 @@ async function startMap() {
     map = created;
     created.movePin(view);
     if (ready) created.showStops(ready);
+    showStreetsOnMap();
     showOnMap();
   } catch (error) {
     console.error(error);
