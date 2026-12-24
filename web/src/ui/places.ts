@@ -56,6 +56,27 @@ export function tidyName(raw: string): string {
     .replace(/ (terminus|depot|salai|ground|stand)\b/g, (word) => word.slice(0, 2).toUpperCase() + word.slice(2));
 }
 
+/** How many letters a search may have wrong, or missing, or extra. */
+const slips = (length: number) => (length < 5 ? 0 : length < 9 ? 1 : 2);
+
+/** The fewest letters to change for `wanted` to become the start of `name`, or Infinity past `limit`. */
+export function slipsToStart(wanted: string, name: string, limit: number): number {
+  // Swapping, dropping or adding letters shifts the end of the match by `limit` at most.
+  const width = Math.min(name.length, wanted.length + limit);
+  let row = Array.from({ length: width + 1 }, (_, i) => i);
+  for (let i = 1; i <= wanted.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= width; j++) {
+      const same = wanted[i - 1] === name[j - 1] ? 0 : 1;
+      next.push(Math.min(row[j - 1] + same, row[j] + 1, next[j - 1] + 1));
+    }
+    if (Math.min(...next) > limit) return Infinity;
+    row = next;
+  }
+  const fewest = Math.min(...row);
+  return fewest <= limit ? fewest : Infinity;
+}
+
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 interface Stops {
@@ -124,9 +145,17 @@ export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
       const wanted = squash(query);
       if (!wanted) return landmarks.slice(0, RESULTS);
       index ??= buildIndex();
-      return index
+      const entries = index;
+      const exact = entries.some(({ whole, tails }) => [whole, ...tails].some((tail) => tail.startsWith(wanted)));
+      const limit = slips(wanted.length);
+      return entries
         .flatMap((entry) => {
           let rank = 3;
+          if (!exact) {
+            // Place names have many spellings in English, so close ones count when none is exact.
+            rank = Math.min(...entry.tails.map((tail) => slipsToStart(wanted, tail, limit)));
+            return rank <= limit ? [{ ...entry, rank }] : [];
+          }
           if (entry.whole.startsWith(wanted)) rank = entry.order < landmarks.length ? 0 : 1;
           else if (entry.tails.some((tail) => tail.startsWith(wanted))) rank = 2;
           return rank < 3 ? [{ ...entry, rank }] : [];

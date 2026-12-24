@@ -50,7 +50,7 @@ test('clicking the map moves the pin and changes the answer', async ({ page }) =
   const before = await page.locator('#sentence').textContent();
   await page.locator('#map').click({ position: { x: 800, y: 400 } });
   await expect(page.locator('#sentence')).not.toHaveText(before ?? '');
-  await expect(page).toHaveURL(/#lat=1[23]\.\d+&lon=80\.\d+&time=20:00&max=90$/);
+  await expect(page).toHaveURL(/#lat=1[23]\.\d+&lon=80\.\d+&max=90$/);
 });
 
 test('dragging the pin moves it', async ({ page }) => {

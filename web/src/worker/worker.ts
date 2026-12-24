@@ -11,14 +11,24 @@ import {
   type Picture,
 } from '../engine/raster.ts';
 import { createEngine } from '../engine/reach.ts';
-import { countReached, departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
+import { createRides, rescue } from '../engine/rides.ts';
+import {
+  countReached,
+  departureAt,
+  FIRST_DEPARTURE_S,
+  STEP_COUNT,
+  type StepStats,
+} from '../engine/sweep.ts';
 import type { Timetable } from '../engine/types.ts';
 import { distanceM } from '../engine/walk.ts';
 import { fetchTimetable } from './load.ts';
-import type { Request, Response, Trip } from './messages.ts';
+import type { Request, Response, RideHome, Trip } from './messages.ts';
 
 const send = (message: Response, transfer: Transferable[] = []) =>
   self.postMessage(message, { transfer });
+
+/** Long work stops this often to let newer requests in. */
+const TURN_MS = 30;
 
 interface Snapshot {
   travel: Float64Array;
@@ -29,6 +39,9 @@ function createSession(timetable: Timetable) {
   const { lat, lon, name } = timetable.stops;
   const engine = createEngine(timetable);
   const grid = createGrid(lat, lon, CELL_M);
+  const rides = createRides(timetable, engine.near);
+  const end = timetable.connections.dep.at(-1) ?? 0;
+  let ridesId = 0;
 
   let current: { id: number; trip: Trip; baseline: Snapshot; picture: Picture } | undefined;
 
@@ -88,6 +101,23 @@ function createSession(timetable: Timetable) {
     send({ type: 'sweep', id, stats, reached }, [reached.buffer]);
   }
 
+  async function sendRides({ id, from, home, maxTravel }: Extract<Request, { type: 'rides' }>) {
+    ridesId = id;
+    const turns = rides.ridesInTurn(from, home, FIRST_DEPARTURE_S, maxTravel);
+    let turn = turns.next();
+    for (let paused = performance.now(); !turn.done; turn = turns.next()) {
+      if (performance.now() - paused < TURN_MS) continue;
+      await new Promise((resume) => setTimeout(resume, 0));
+      if (ridesId !== id) return;
+      paused = performance.now();
+    }
+    const withPlans: RideHome[] = turn.value.map((ride) => ({
+      ...ride,
+      ifMissed: ride.legs.map((_, leg) => (leg > 0 ? rides.ifMissed(ride, leg, home, maxTravel) : undefined)),
+    }));
+    send({ type: 'rides', id, rides: withPlans, end });
+  }
+
   send({
     type: 'ready',
     names: name,
@@ -102,6 +132,15 @@ function createSession(timetable: Timetable) {
   return (request: Request) => {
     if (request.type === 'step') {
       if (request.id === current?.id) sendFrame(request.step);
+      return;
+    }
+    if (request.type === 'rides') {
+      void sendRides(request);
+      return;
+    }
+    if (request.type === 'rescue') {
+      const { id, from, home, now } = request;
+      send({ type: 'rescue', id, rescue: rescue(timetable, rides, from, home, now) });
       return;
     }
     const { id, trip, step } = request;

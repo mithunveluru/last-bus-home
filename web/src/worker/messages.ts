@@ -1,8 +1,9 @@
 import type { LastBus } from '../engine/lastBuses.ts';
 import type { Network } from '../engine/network.ts';
 import type { Bounds } from '../engine/raster.ts';
+import type { Rescue, Ride } from '../engine/rides.ts';
 import type { StepStats } from '../engine/sweep.ts';
-import type { Mode } from '../engine/types.ts';
+import type { Mode, Point } from '../engine/types.ts';
 
 /** Everything that decides the answer except the slider position. */
 export interface Trip {
@@ -14,7 +15,9 @@ export interface Trip {
 
 export type Request =
   | { type: 'trip'; id: number; trip: Trip; step: number }
-  | { type: 'step'; id: number; step: number };
+  | { type: 'step'; id: number; step: number }
+  | { type: 'rides'; id: number; from: Point; home: Point; maxTravel: number }
+  | { type: 'rescue'; id: number; from: Point; home: Point; now: number };
 
 export interface Ready {
   type: 'ready';
@@ -55,9 +58,29 @@ export interface Sweep {
   reached: Uint8Array<ArrayBuffer>;
 }
 
+export interface RideHome extends Ride {
+  /** For each change, the soonest way home if that bus is missed. The first leg has none. */
+  ifMissed: (Ride | undefined)[];
+}
+
+export interface RidesHome {
+  type: 'rides';
+  id: number;
+  /** Every ride of the night, first to go first. */
+  rides: RideHome[];
+  /** The last departure in the timetable. */
+  end: number;
+}
+
+export interface RescueFound {
+  type: 'rescue';
+  id: number;
+  rescue: Rescue | undefined;
+}
+
 export interface Failure {
   type: 'failure';
   message: string;
 }
 
-export type Response = Ready | Nearby | Frame | Sweep | Failure;
+export type Response = Ready | Nearby | Frame | Sweep | RidesHome | RescueFound | Failure;

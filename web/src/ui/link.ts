@@ -1,5 +1,6 @@
 import { departureAt, STEP_COUNT } from '../engine/sweep.ts';
 import type { Trip } from '../worker/messages.ts';
+import { stepNow } from './tonight.ts';
 
 export interface View extends Trip {
   step: number;
@@ -16,8 +17,6 @@ export const DEFAULT_VIEW: View = {
   step: 0,
 };
 
-const IST_MIN = 330;
-
 /** The pin stays in this box, and links that point outside it are ignored. */
 export const REGION = { west: 79.6, south: 12.4, east: 80.7, north: 13.7 };
 
@@ -29,19 +28,13 @@ const timeText = (step: number) => {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 };
 
-export function writeLink(view: View): string {
+/** The time is only written once someone has chosen one. Otherwise the link would open on an old time. */
+export function writeLink(view: View, chosen = true): string {
   const home = view.mode === 'home' ? '&mode=home' : '';
   return (
     `#lat=${view.lat.toFixed(5)}&lon=${view.lon.toFixed(5)}` +
-    `&time=${timeText(view.step)}&max=${view.maxTravel / 60}${home}`
+    `${chosen ? `&time=${timeText(view.step)}` : ''}&max=${view.maxTravel / 60}${home}`
   );
-}
-
-/** The next slider step in Chennai, wherever the browser is, or 8 pm outside the evening. */
-export function stepNow(now: Date): number {
-  const minutes = (now.getTime() / 60_000 + IST_MIN) % (24 * 60);
-  const step = Math.ceil((minutes - departureAt(0) / 60) / 5);
-  return step > 0 ? step : 0;
 }
 
 /** Reads a shared link. Each part that is missing or invalid falls back to the default. */

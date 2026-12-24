@@ -6,7 +6,9 @@ Status: v1. This file is the source of truth. If code and SPEC disagree, fix one
 
 Drop a pin on a map of Chennai. A time slider runs from 8:00 pm to 12:00 am. As the slider moves, the part of the city you can still reach by MTC bus visibly shrinks. A headline number shows how much you have lost compared with 8 pm.
 
-The product is an honest picture of how fast the bus network dies at night. It is not a journey planner and must never present itself as one.
+It also answers the question people bring to it: which bus gets me home, and when do I have to leave? Given where someone is and where home is, it names the last ride of the evening, the last one without a change, and what is left after that (D29).
+
+The product is an honest picture of how the bus network dies at night. It plans one thing only, the way home tonight, from a scheduled timetable. It must never look like live information or a general journey planner.
 
 ## 2. Definitions (do not change without a DECISIONS entry)
 
@@ -53,6 +55,9 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - E4. After each earlier arrival by bus, relax footpaths (<= 5 min), even at a stop already reached sooner on foot. Walks never chain.
 - E5. Early exit once a connection departs after T + MAX_TRAVEL.
 - E6. Output per stop: earliest arrival or Infinity. No other state leaks between queries.
+- E8. Rides home (rides.ts): for two points, every ride of the night worth taking, with the bus, stops and times of each leg. A ride is left out if another leaves no sooner, has no more buses and gets home no later, or has fewer buses and gets home at most 15 minutes later. At most 4 buses. Same walks and buffers as E2 to E4, except that the last walk always starts where a bus was left.
+- E9. The last ride of the evening is the last one before a gap of more than an hour. Later rides are night buses. If rides are still coming within an hour of the end of the timetable, there is no known last ride, and the UI must not claim one.
+- E10. Rescue: once the last ride has gone, a stop up to 5 km away, less than half the way home and beyond walking distance, that still has a direct bus home, allowing 5 minutes to find an auto and 15 km/h over 1.4 times the straight line.
 - E7. Pure functions. No DOM access. Unit-testable in Node.
 - Performance target (to be measured, not assumed): one query under 50 ms in a desktop browser, and the full slider sweep (49 steps) under 3 s.
 
@@ -67,11 +72,11 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U7. Info panel: definitions from section 2, data provenance, licence/attribution, known limits (section 9).
 - U8. Mobile-first layout. Works at 360 px width. Slider reachable with one thumb. On a phone the search floats over the map and a sheet slides up across it. From 860 px the panel is fixed to the right, full height, in exactly the colour of the water on the map, without a border or shadow (D25). A phone held sideways has a narrow panel on the right and the time over the map at the bottom left.
 - U9. Accessibility: keyboard-operable slider, text alternative for the stat, no information by colour alone, prefers-reduced-motion disables autoplay.
-- U10. Shareable URL: lat, lon, time, max-travel in the hash, plus the mode when it is "Get me home". Nothing else.
+- U10. Shareable URL: lat, lon, max-travel, and the time if someone chose one, in the hash, plus the mode when it is "Get me home". Nothing else.
 - U11. If the pin is more than 800 m from any stop with service after 20:00, show "No bus service within walking distance at this time" instead of an empty map.
-- U12. Search: the pin can be set by typing a stop or area, or from the device's location. Matching happens on the device.
+- U12. Search: the pin can be set by typing a stop or area, or from the device's location. Matching happens on the device. If nothing matches as typed, one wrong letter is forgiven in words of 5 to 8 letters and two in longer ones.
 - U13. Places: a list of familiar areas, plus any the user adds, gives the arrival time, the last departure that still works, and the next one when there is a gap.
-- U14. The slider opens at the present time in Chennai between 8 pm and midnight, unless a link gives a time.
+- U14. The slider opens at the present time in Chennai between 8 pm and midnight, at midnight until 5 am, and at 8 pm by day, unless a link gives a time. Until someone chooses a time it keeps up with the clock (D30).
 - U15. Motion: changes blend instead of jumping, nothing plays by itself, and prefers-reduced-motion turns all of it off.
 - U16. About: the info panel opens with what the map is for, the idea behind it and who made it, with links to the maker's public profiles. The known limits stay visible; the method opens on request.
 - U17. Key: names each street colour by the last time to leave (Before 9 pm, By 10 pm, By 11 pm, After 11 pm, Past midnight), then Already gone, and the tint for ground within a 10 minute walk. It is on the map at the top left on wide screens, under the chart on phones, and hidden on a phone held sideways.
@@ -108,7 +113,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 
 ## 10. Out of scope for v1
 
-Live bus tracking, fares, route search, accounts, notifications, metro/rail layer, street-network walking, native apps.
+Live bus tracking, fares, journeys other than the way home, accounts, notifications, metro/rail layer, street-network walking, native apps.
 
 ## 11. Licence and attribution
 

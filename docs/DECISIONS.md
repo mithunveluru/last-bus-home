@@ -94,3 +94,12 @@ This reverses the first point of D23. The night sky, the skyline and the moon ar
 - In the phone search card the field's focus outline is drawn inside the field, so it does not cross the tabs.
 - The walking tint still lies over the sea near the shore, as the measured area does. The coast is drawn above the tint so that the edge stays clear.
 - The coast was checked with real map tiles from the widest zoom to street level. No tile seams showed, so the ink line stays.
+
+## D29. Name the bus home (2026-12-24)
+v1 refused to be a journey planner, so it said "leave by 11:15 pm" without saying which bus. That is not something a person can act on at night. The app now finds rides between two points, the pin and home, and shows the buses, stops and changes. It still plans nothing else, and every ride says that it is scheduled, not live. A ride with fewer changes wins unless the other is more than 15 minutes sooner, because a missed change late at night costs far more than the wait. "Last" means the last before a gap of over an hour: from T. Nagar to Velachery that is 11:20 pm, although one more bus runs at 1:25 am, which is listed as a night bus. Change if: spot checks show the changes it proposes are not makeable.
+
+## D30. The page keeps up with the clock (2026-12-24)
+After midnight the page used to open at 8 pm, and "Leave now" stayed at the time the page was opened. Until 5 am it is now still tonight, and the time follows the clock until someone chooses one. The link holds a time only if it was chosen, because a saved one reopened the page in the past.
+
+## D31. A rescue by auto (2026-12-24)
+When the last bus has gone, a stop a short auto ride away often still has a direct bus home. The app offers the best one. Auto speed and waiting time are estimates, so the page gives the distance and never a fare. Change if: the estimate proves too tight.

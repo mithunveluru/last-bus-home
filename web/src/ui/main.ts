@@ -8,17 +8,19 @@ import type { Frame, Nearby, Ready, Request, Response } from '../worker/messages
 import { byId } from './dom.ts';
 import { createFold } from './fold.ts';
 import { clock, outlook } from './format.ts';
-import { readLink, REGION, stepNow, type View, writeLink } from './link.ts';
+import { readLink, REGION, type View, writeLink } from './link.ts';
 import type { Insets, ReachMap } from './map.ts';
 import { still } from './motion.ts';
 import { showLastBuses, showNoService, showPlaces, showReading } from './panel.ts';
 import { createGazetteer, type Gazetteer, type Place } from './places.ts';
 import { createSearch } from './search.ts';
 import { drawEvening, moveTo } from './timeline.ts';
+import { stepNow } from './tonight.ts';
 
 const SWEEP_MS = 10_000;
 const STEP_MS = SWEEP_MS / STEP_COUNT;
 const LINK_DELAY_MS = 400;
+const TICK_MS = 15_000;
 /** Must match the wide layout in app.css. */
 const BESIDE = matchMedia('(min-width: 860px), (min-width: 600px) and (max-height: 520px)');
 
@@ -65,6 +67,8 @@ let reached: Uint8Array | undefined;
 let fromName = '';
 const added: Place[] = [];
 let framed = false;
+/** Whether someone chose the time. Until then the page follows the clock. */
+let chosen = new URLSearchParams(location.hash.slice(1)).has('time');
 
 function setStatus(message: string) {
   status.textContent = message;
@@ -76,7 +80,7 @@ function saveLink() {
   if (linkTimer) return;
   linkTimer = window.setTimeout(() => {
     linkTimer = 0;
-    history.replaceState(null, '', writeLink(view));
+    history.replaceState(null, '', writeLink(view, chosen));
   }, LINK_DELAY_MS);
 }
 
@@ -211,6 +215,7 @@ function stopPlaying() {
 }
 
 function startPlaying() {
+  chosen = true;
   if (view.step === STEP_COUNT - 1) setStep(0);
   play.setAttribute('aria-label', 'Pause');
   play.dataset.playing = 'true';
@@ -271,12 +276,13 @@ worker.addEventListener('message', (event: MessageEvent<Response>) => {
   } else if (message.type === 'nearby') {
     nearby = message;
     render();
-  } else {
+  } else if (message.type === 'sweep') {
     applySweep(message.stats, message.reached);
   }
 });
 
 slider.addEventListener('input', () => {
+  chosen = true;
   stopPlaying();
   setStep(slider.valueAsNumber);
 });
@@ -300,6 +306,7 @@ byId('close-info').addEventListener('click', () => info.close());
 
 window.addEventListener('hashchange', () => {
   stopPlaying();
+  chosen = new URLSearchParams(location.hash.slice(1)).has('time');
   view = readLink(location.hash, new Date());
   showControls();
   map?.movePin(view);
@@ -395,6 +402,14 @@ async function startMap() {
     notice.hidden = false;
   }
 }
+
+/** Phones stop timers in the background, so the time is also checked when the page comes back. */
+function followClock() {
+  const now = stepNow(new Date());
+  if (!chosen && !document.hidden && now !== view.step) setStep(now);
+}
+setInterval(followClock, TICK_MS);
+document.addEventListener('visibilitychange', followClock);
 
 showControls();
 newTrip();
