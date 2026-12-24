@@ -8,6 +8,8 @@ const PHONE = { width: 360, height: 740 };
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
 async function violations(page: Page): Promise<string[]> {
+  // Text that is still fading in would be measured at a contrast nobody is left with.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((move) => move.finished)));
   const { violations: found } = await new AxeBuilder({ page }).analyze();
   return found.map((item) => `${item.id}: ${item.nodes.map((node) => node.target).join(', ')}`);
 }
