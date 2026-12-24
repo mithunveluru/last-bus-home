@@ -1,7 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
+import { paperStyle, STREET_COLOUR, STREET_GONE } from '../src/ui/style.ts';
 import { expect, open, type Page, test } from './fixtures.ts';
 
 const PHONE = { width: 360, height: 740 };
+
+/** The way browsers report a colour such as #d3e4ec. */
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
 async function violations(page: Page): Promise<string[]> {
   const { violations: found } = await new AxeBuilder({ page }).analyze();
@@ -32,6 +36,65 @@ test('fits a 360 px phone with the slider in reach', async ({ page }) => {
   await page.locator('.source').scrollIntoViewIfNeeded();
   await expect(page.locator('#slider')).toBeInViewport({ ratio: 1 });
   expect(await violations(page)).toEqual([]);
+});
+
+test('nothing overlaps on a 360 px phone, and About opens', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await open(page);
+  const boxes = await Promise.all(
+    ['#ask', '#play', '#slider'].map(async (id) => {
+      const box = await page.locator(id).boundingBox();
+      if (!box) throw new Error(`${id} is not on screen`);
+      return { id, ...box };
+    }),
+  );
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const apart =
+        a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart, `${a.id} and ${b.id}`).toBe(true);
+    }
+  }
+  const sideways = await page.evaluate(() => {
+    scrollTo(100, 0);
+    return scrollX;
+  });
+  expect(sideways).toBe(0);
+  await page.locator('#open-info').click();
+  await expect(page.locator('#info')).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test('the panel is the colour of the water on the map', async ({ page }) => {
+  await open(page);
+  const water = paperStyle.layers.find((layer) => layer.id === 'water');
+  const colour = water?.type === 'fill' ? water.paint?.['fill-color'] : undefined;
+  if (typeof colour !== 'string') throw new Error('the water has no plain colour');
+  await expect(page.locator('#panel')).toHaveCSS('background-color', rgb(colour));
+});
+
+test('the pin starts in the open map beside the panel', async ({ page }) => {
+  await open(page);
+  const panel = await page.locator('#panel').boundingBox();
+  const pin = await page.locator('#pin').boundingBox();
+  if (!panel || !pin) throw new Error('panel or pin is not on screen');
+  await expect(page.locator('#pin')).toBeInViewport({ ratio: 1 });
+  expect(pin.x + pin.width).toBeLessThan(panel.x);
+});
+
+test('the key names every colour of street', async ({ page }) => {
+  await open(page);
+  const entries = page.locator('.key li');
+  await expect(entries).toHaveText([
+    'Before 9 pm', 'By 10 pm', 'By 11 pm', 'After 11 pm', 'Past midnight', 'Already gone', 'Within a 10 minute walk',
+  ]);
+  // The key is drawn from CSS and the map from the style, so check that they agree.
+  const drawn = [...STREET_COLOUR.filter((part) => /^#/.test(String(part))), STREET_GONE].map(String);
+  expect(drawn).toHaveLength(6);
+  const samples = await entries.locator('i').evaluateAll((all) =>
+    all.map((sample) => getComputedStyle(sample, '::before').backgroundColor),
+  );
+  expect(samples.slice(0, 6)).toEqual(drawn.map(rgb));
 });
 
 for (const size of [{ width: 740, height: 360 }, { width: 640, height: 400 }]) {
