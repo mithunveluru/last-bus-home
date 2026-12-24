@@ -24,10 +24,14 @@ import { REGION, type View } from './link.ts';
 import { animate, easeOut, still } from './motion.ts';
 import { type Change, createPainter, type Painter } from './painter.ts';
 import { tidyName } from './places.ts';
+import type { RouteShape } from './route.ts';
 import {
+  ACCENT,
+  FIRST_BUS,
   FIRST_LABEL_LAYER,
   FIRST_LAYER_OVER_REACH,
   INK,
+  LAND,
   paperStyle,
   STREET_COLOUR,
   STREET_GONE,
@@ -42,7 +46,13 @@ const STOPS_FROM_ZOOM = 12;
 const CLOSE_ZOOM = 13;
 const GLIDE_MS = 420;
 const TRAVEL_MS = 1100;
+/** OpenStreetMap lets the credit fold up to its button after this long. */
+const CREDIT_MS = 5000;
 const MARGIN = 28;
+/** For a single place, with the parts of town around it. */
+const AROUND_ZOOM = 12;
+/** Less map than this cannot frame anything. */
+const SMALLEST_PX = 60;
 /** Room beyond the region, so that places at its edge can still be centred. */
 const SLACK = 0.6;
 
@@ -61,9 +71,13 @@ export interface ReachMap {
   show(frame: Frame, view: View, steadyMs?: number): void;
   movePin(point: Point): void;
   /** Frames everything in reach. */
-  frame(): void;
+  frame(): boolean;
   /** Moves to a place and says whether it can be reached. */
   visit(stops: number[]): void;
+  /** Whether the pin can be seen and moved, and whether the reach gives way to a plain city. */
+  setMode(mode: { pin: boolean; quiet: boolean }): void;
+  /** Draws a way home, or nothing, and frames it in what the page leaves free. */
+  showRoute(shape: RouteShape | undefined): void;
 }
 
 function clampToRegion({ lat, lon }: Point): Point {
@@ -107,6 +121,10 @@ export async function createMap(
     if (basemapSeen || event.sourceId !== 'basemap' || !event.tile) return;
     basemapSeen = true;
     onBasemap(true);
+    setTimeout(() => {
+      creditRead = true;
+      foldCredit();
+    }, CREDIT_MS);
   });
 
   const pinElement = byId('pin');
@@ -130,6 +148,17 @@ export async function createMap(
     return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
   };
 
+  let pinShown = true;
+  let quiet = false;
+  let creditRead = false;
+  /** On a phone the credit would lie over the start of the way home. */
+  const foldCredit = () => {
+    if (!quiet || !creditRead) return;
+    map.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+  };
+  /** Where the rider left their own map. */
+  let camera: { center: [number, number]; zoom: number } | undefined;
+
   const place = (point: Point) => {
     const inside = clampToRegion(point);
     glideTo(inside);
@@ -142,7 +171,7 @@ export async function createMap(
   pin.on('dragstart', () => stopGliding());
   pin.on('dragend', () => place(pinPoint()));
   map.on('click', (event) => {
-    if (pinElement.contains(event.originalEvent.target as Node)) return;
+    if (!pinShown || pinElement.contains(event.originalEvent.target as Node)) return;
     place({ lat: event.lngLat.lat, lon: event.lngLat.lng });
   });
 
@@ -205,14 +234,15 @@ export async function createMap(
     goneBefore = step;
   }
 
+  const gone = ['boolean', ['feature-state', 'gone'], false];
+  /** Close in, straight links stray from the road, so they give way to stops and streets. */
+  const visible = (when: [number, number]) =>
+    ['interpolate', ['linear'], ['zoom'], 13, ['case', gone, ...when], 15, ['case', gone, ...when.map((v) => v * 0.3)]] as never;
+
   function addStreets() {
     map.addSource('streets', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    const gone = ['boolean', ['feature-state', 'gone'], false];
     const width = (thin: number, thick: number) =>
       ['interpolate', ['linear'], ['zoom'], 9, thin * 0.6, 11, thin, 15, thick] as never;
-    /** Close in, straight links stray from the road, so they give way to stops and streets. */
-    const visible = (when: [number, number]) =>
-      ['interpolate', ['linear'], ['zoom'], 13, ['case', gone, ...when], 15, ['case', gone, ...when.map((v) => v * 0.3)]] as never;
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
     map.addLayer(
       {
@@ -243,6 +273,107 @@ export async function createMap(
       },
       FIRST_LABEL_LAYER,
     );
+  }
+
+  /** The reach, its streets and its stops step back while a way home is on the map. */
+  function applyQuiet() {
+    if (!map.getLayer('streets')) return;
+    for (const layer of ['reach', 'stops', 'streets']) {
+      map.setLayoutProperty(layer, 'visibility', quiet ? 'none' : 'visible');
+    }
+    map.setPaintProperty('streets-gone', 'line-opacity', quiet ? 1 : visible([1, 0]));
+  }
+
+  /** Every street of the network, as one step, for a city without a reach. */
+  function showPlainStreets() {
+    if (network) drawStreets(new Int8Array(network.from.length));
+  }
+
+  let route: RouteShape | undefined;
+  const NOTHING = { type: 'FeatureCollection' as const, features: [] };
+  map.addSource('way-home', { type: 'geojson', data: NOTHING });
+
+  function addRoute() {
+    const kind = (...kinds: string[]) => ['match', ['get', 'kind'], kinds, true, false] as never;
+    const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+    const width = (extra: number) => ['interpolate', ['linear'], ['zoom'], 9, 3 + extra, 13, 5 + extra] as never;
+    map.addLayer({
+      id: 'way-edge', type: 'line', source: 'way-home', filter: kind('first', 'later'), layout,
+      paint: { 'line-color': LAND, 'line-width': width(4) },
+    });
+    map.addLayer({
+      id: 'way-bus', type: 'line', source: 'way-home', filter: kind('first', 'later'), layout,
+      paint: {
+        'line-color': ['match', ['get', 'kind'], 'first', FIRST_BUS, ACCENT] as never,
+        'line-width': width(0),
+      },
+    });
+    map.addLayer({
+      id: 'way-walk', type: 'line', source: 'way-home', filter: kind('walk'), layout,
+      paint: { 'line-color': INK, 'line-width': 4, 'line-dasharray': [0, 2] },
+    });
+    map.addLayer({
+      id: 'way-ends', type: 'circle', source: 'way-home', filter: kind('stop', 'home'),
+      paint: {
+        'circle-radius': 6,
+        'circle-color': '#ffffff',
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': ['match', ['get', 'kind'], 'home', ACCENT, INK] as never,
+      },
+    });
+    map.addLayer({
+      id: 'way-names', type: 'symbol', source: 'way-home', filter: kind('stop', 'home'),
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 14,
+        'text-max-width': 9,
+        'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+        'text-radial-offset': 0.9,
+        'text-justify': 'auto',
+      },
+      paint: { 'text-color': INK, 'text-halo-color': LAND, 'text-halo-width': 2 },
+    });
+  }
+  addRoute();
+
+  function drawStreets(last: Int8Array) {
+    if (!network) return;
+    const { from, to, hubLat, hubLon } = network;
+    const lines = Array.from({ length: STEP_COUNT }, (): [number, number][][] => []);
+    last.forEach((step, link) => {
+      if (step < 0) return;
+      const [a, b] = [from[link], to[link]];
+      lines[step].push([
+        [hubLon[a], hubLat[a]],
+        [hubLon[b], hubLat[b]],
+      ]);
+    });
+    map.getSource<GeoJSONSource>('streets')?.setData({
+      type: 'FeatureCollection',
+      features: lines.map((coordinates, step) => ({
+        type: 'Feature',
+        id: step,
+        properties: { last: step },
+        geometry: { type: 'MultiLineString', coordinates },
+      })),
+    });
+  }
+
+  function frameRoute() {
+    map.setPadding(insets());
+    const spots = [...(route?.lines.flatMap(({ path }) => path) ?? []), ...(route?.marks.map(({ at }) => at) ?? [])];
+    if (spots.length === 0) return;
+    const { top, right, bottom, left } = insets();
+    const { clientWidth, clientHeight } = map.getContainer();
+    const [wide, high] = [clientWidth - left - right, clientHeight - top - bottom];
+    if (wide < SMALLEST_PX || high < SMALLEST_PX) return;
+    const bounds = spots.reduce((all, at) => all.extend(at), new LngLatBounds(spots[0], spots[0]));
+    // The names at the ends need room beside them.
+    map.fitBounds(bounds, {
+      padding: { top: Math.min(MARGIN, high / 6), bottom: Math.min(MARGIN, high / 6), left: Math.min(90, wide / 5), right: Math.min(90, wide / 5) },
+      maxZoom: spots.length > 1 ? CLOSE_ZOOM : AROUND_ZOOM, duration: TRAVEL_MS, animate: !still,
+    });
   }
 
   const popup = new Popup({ closeButton: false, closeOnClick: true, offset: 10 });
@@ -342,30 +473,11 @@ export async function createMap(
       );
       addTooltip();
       map.on('zoom', markReachableStops);
+      applyQuiet();
+      if (quiet) showPlainStreets();
     },
 
-    showStreets(last) {
-      if (!network) return;
-      const { from, to, hubLat, hubLon } = network;
-      const lines = Array.from({ length: STEP_COUNT }, (): [number, number][][] => []);
-      last.forEach((step, link) => {
-        if (step < 0) return;
-        const [a, b] = [from[link], to[link]];
-        lines[step].push([
-          [hubLon[a], hubLat[a]],
-          [hubLon[b], hubLat[b]],
-        ]);
-      });
-      map.getSource<GeoJSONSource>('streets')?.setData({
-        type: 'FeatureCollection',
-        features: lines.map((coordinates, step) => ({
-          type: 'Feature',
-          id: step,
-          properties: { last: step },
-          geometry: { type: 'MultiLineString', coordinates },
-        })),
-      });
-    },
+    showStreets: drawStreets,
 
     show(frame, view, steadyMs) {
       const old = shown;
@@ -389,13 +501,15 @@ export async function createMap(
     },
 
     frame() {
-      if (!shown) return;
+      const { top, bottom } = insets();
+      if (!shown || map.getContainer().clientHeight - top - bottom < SMALLEST_PX) return false;
       const { lat, lon } = shown.view;
       const bounds = new LngLatBounds([lon, lat], [lon, lat]);
       shown.frame.travel.forEach((travel, stop) => {
         if (travel !== Infinity) bounds.extend([positions.lon[stop], positions.lat[stop]]);
       });
       map.fitBounds(bounds, { padding: MARGIN, maxZoom: CLOSE_ZOOM, animate: false });
+      return true;
     },
 
     visit(stops) {
@@ -405,6 +519,40 @@ export async function createMap(
       const at: [number, number] = [positions.lon[best], positions.lat[best]];
       map.flyTo({ center: at, zoom: CLOSE_ZOOM, duration: TRAVEL_MS * 1.4, animate: !still });
       popup.setLngLat(at).setText(`${tidyName(names[best])}, ${statusOf(best, shown)}`).addTo(map);
+    },
+
+    setMode(mode) {
+      if (shown && !quiet) camera = { center: map.getCenter().toArray(), zoom: map.getZoom() };
+      const back = quiet && !mode.quiet;
+      pinShown = mode.pin;
+      pinElement.hidden = !mode.pin;
+      if (quiet !== mode.quiet) {
+        quiet = mode.quiet;
+        popup.remove();
+        applyQuiet();
+        if (quiet) showPlainStreets();
+        foldCredit();
+      }
+      map.setPadding(insets());
+      if (back && camera) map.jumpTo(camera);
+    },
+
+    showRoute(shape) {
+      route = shape;
+      map.getSource<GeoJSONSource>('way-home')?.setData({
+        type: 'FeatureCollection',
+        features: [
+          ...(shape?.lines ?? []).map(({ kind, path }) => ({
+            type: 'Feature' as const, properties: { kind }, geometry: { type: 'LineString' as const, coordinates: path },
+          })),
+          ...(shape?.marks ?? []).map(({ kind, at, label }) => ({
+            type: 'Feature' as const, properties: { kind, label }, geometry: { type: 'Point' as const, coordinates: at },
+          })),
+        ],
+      });
+      // Beside a reach it is only a mark, and the reach decides what is in view.
+      if (quiet) frameRoute();
+      else map.setPadding(insets());
     },
   };
 }

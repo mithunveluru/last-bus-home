@@ -7,18 +7,27 @@ import type { Place } from './places.ts';
 interface SearchOptions {
   input: HTMLInputElement;
   list: HTMLElement;
-  find: (query: string) => Place[];
-  /** Distances in the list are measured from here. */
-  from: () => Point;
+  /** Nothing at all means that the timetable is not in yet. */
+  find: (query: string) => Place[] | undefined;
+  /** Distances in the list are measured from here. Without it none are shown. */
+  from: () => Point | undefined;
   choose: (place: Place) => void;
   /** What the box shows when it is left without choosing. */
   resting: () => string;
 }
 
+export interface Search {
+  /** Puts the cursor in the box, but leaves the list closed until someone types or taps. */
+  focus(): void;
+  /** Looks again, for words typed before the timetable was in. */
+  again(): void;
+}
+
 /** A text box with a list of matching places, following the ARIA combobox pattern. */
-export function createSearch({ input, list, find, from, choose, resting }: SearchOptions): void {
+export function createSearch({ input, list, find, from, choose, resting }: SearchOptions): Search {
   let places: Place[] = [];
   let active = -1;
+  let quiet = false;
 
   const close = () => {
     list.hidden = true;
@@ -42,7 +51,9 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
   };
 
   const open = (query: string) => {
-    places = find(query);
+    const found = find(query);
+    if (!found) return;
+    places = found;
     active = -1;
     input.removeAttribute('aria-activedescendant');
     const items: HTMLElement[] = places.map((place, i) => {
@@ -52,10 +63,8 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
       item.setAttribute('aria-selected', 'false');
       const label = text('span', 'option-name', place.name);
       if (place.hint) label.append(text('small', '', ` ${place.hint}`));
-      item.append(
-        label,
-        text('span', 'option-away', distance(distanceM(from(), place))),
-      );
+      const here = from();
+      item.append(label, text('span', 'option-away', here ? distance(distanceM(here, place)) : ''));
       // Runs before the box loses focus, which would close the list first.
       item.addEventListener('pointerdown', (event) => event.preventDefault());
       item.addEventListener('click', () => pick(place));
@@ -74,7 +83,10 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
 
   input.addEventListener('focus', () => {
     input.select();
-    open('');
+    if (!quiet) open('');
+  });
+  input.addEventListener('click', () => {
+    if (list.hidden) open('');
   });
   input.addEventListener('input', () => open(input.value));
   input.addEventListener('blur', () => {
@@ -97,4 +109,15 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
       highlight(active < 0 && step < 0 ? places.length - 1 : (active + step + places.length) % places.length);
     }
   });
+
+  return {
+    focus() {
+      quiet = true;
+      input.focus();
+      quiet = false;
+    },
+    again() {
+      if (document.activeElement === input && input.value !== '') open(input.value);
+    },
+  };
 }

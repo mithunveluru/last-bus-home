@@ -20,6 +20,17 @@ export function savedHome(): SavedPlace | undefined {
   }
 }
 
+/** Some browsers refuse storage in private windows. */
+export function canKeep(): boolean {
+  try {
+    localStorage.setItem(`${KEY}?`, '');
+    localStorage.removeItem(`${KEY}?`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** False when the browser would not keep it. The page still works, but should not promise to remember. */
 export function saveHome({ lat, lon, name }: SavedPlace): boolean {
   try {

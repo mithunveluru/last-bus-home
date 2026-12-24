@@ -88,6 +88,8 @@ interface Stops {
 export interface Gazetteer {
   /** Best matches for what someone typed, familiar places first. */
   search(query: string): Place[];
+  /** Every familiar place that is not right here. */
+  familiar(from: Point): Place[];
   /** Familiar places worth checking from here, nearest first. */
   suggested(from: Point): Place[];
   /** A readable name for a spot on the map. */
@@ -140,6 +142,8 @@ export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
     return `near ${others.reduce((a, b) => (away(b) < away(a) ? b : a)).name}`;
   }
 
+  const familiar = (from: Point) => landmarks.filter((place) => distanceM(from, place) > TOO_NEAR_M);
+
   return {
     search(query) {
       const wanted = squash(query);
@@ -167,9 +171,9 @@ export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
           return shared && !landmarks.includes(place) ? { ...place, hint: whereabouts(place) } : place;
         });
     },
+    familiar,
     suggested(from) {
-      return landmarks
-        .filter((place) => distanceM(from, place) > TOO_NEAR_M)
+      return familiar(from)
         .slice(0, LISTED)
         .sort((a, b) => distanceM(from, a) - distanceM(from, b));
     },
