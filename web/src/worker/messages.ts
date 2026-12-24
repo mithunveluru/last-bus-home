@@ -1,4 +1,5 @@
 import type { LastBus } from '../engine/lastBuses.ts';
+import type { Network } from '../engine/network.ts';
 import type { Bounds } from '../engine/raster.ts';
 import type { StepStats } from '../engine/sweep.ts';
 import type { Mode } from '../engine/types.ts';
@@ -21,6 +22,8 @@ export interface Ready {
   lat: Float64Array;
   lon: Float64Array;
   bounds: Bounds;
+  /** The bus network, for drawing. */
+  network: Network;
   width: number;
   height: number;
 }

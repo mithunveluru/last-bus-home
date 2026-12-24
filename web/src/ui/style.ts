@@ -17,6 +17,22 @@ const oneOf = (...classes: string[]): ExpressionSpecification => [
 const widthBy = (...stops: number[]): ExpressionSpecification =>
   ['interpolate', ['exponential', 1.5], ['zoom'], ...stops] as unknown as ExpressionSpecification;
 
+/** When a street drops out of reach, by slider step: before 9 pm, by 10, by 11, later, midnight. */
+export const STREET_COLOUR: ExpressionSpecification = [
+  'step',
+  ['get', 'last'],
+  '#9cc6d0',
+  12,
+  '#5fa3b5',
+  25,
+  '#2a7d98',
+  37,
+  '#0e4f6e',
+  48,
+  '#a30f60',
+];
+export const STREET_GONE = '#c9d3d6';
+
 /** Reach is drawn beneath this layer so that streets stay readable on top of it. */
 export const FIRST_ROAD_LAYER = 'roads-minor';
 export const FIRST_LABEL_LAYER = 'road-names';

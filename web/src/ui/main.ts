@@ -1,6 +1,7 @@
 import '@fontsource-variable/anek-latin/wght.css';
 import './app.css';
 import { departureAt, STEP_COUNT, type StepStats } from '../engine/sweep.ts';
+import { lastSteps } from '../engine/network.ts';
 import { clockTime } from '../engine/reach.ts';
 import type { Mode, Point } from '../engine/types.ts';
 import type { Frame, Nearby, Ready, Request, Response } from '../worker/messages.ts';
@@ -186,6 +187,12 @@ function showOnMap() {
   framed = true;
 }
 
+/** Needs the map, the network and the sweep, which can arrive in any order. */
+function showStreetsOnMap() {
+  if (!map || !ready || !reached) return;
+  map.showStreets(lastSteps(ready.network, reached));
+}
+
 function setStep(step: number) {
   view.step = step;
   showTime();
@@ -230,6 +237,7 @@ function showFailure(message: string) {
 function applySweep(stats: StepStats[], sweep: Uint8Array) {
   drawEvening(stats);
   reached = sweep;
+  showStreetsOnMap();
   renderPlaces();
   app.setAttribute('aria-busy', 'false');
 }
@@ -376,6 +384,7 @@ async function startMap() {
     map = created;
     created.movePin(view);
     if (ready) created.showStops(ready);
+    showStreetsOnMap();
     showOnMap();
   } catch (error) {
     console.error(error);

@@ -1,5 +1,6 @@
 import { colourPicture } from '../engine/colour.ts';
 import { lastBuses } from '../engine/lastBuses.ts';
+import { networkOf } from '../engine/network.ts';
 import {
   areaKm2,
   CELL_M,
@@ -45,7 +46,7 @@ function createSession(timetable: Timetable) {
     const { id, trip, baseline, picture } = current;
     const now = step === 0 ? baseline : snapshot(trip, step);
     const drawn = step === 0 ? picture : draw(trip, now);
-    const pixels = colourPicture(drawn, picture, trip.maxTravel);
+    const pixels = colourPicture(drawn, trip.maxTravel);
     const travel = now.travel.slice();
     send(
       { type: 'frame', id, step, stats: now.stats, baseline: baseline.stats, pixels, travel },
@@ -93,6 +94,7 @@ function createSession(timetable: Timetable) {
     lat,
     lon,
     bounds: gridBounds(grid),
+    network: networkOf(timetable.connections, lat, lon),
     width: grid.width,
     height: grid.height,
   });

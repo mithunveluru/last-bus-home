@@ -61,7 +61,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - U1. Map: MapLibre GL JS, centred on Chennai. Basemap source must allow this use. Verify terms before launch and log in DECISIONS.md.
 - U2. Click or drag sets the pin. The pin is never sent over the network. No analytics that record coordinates.
 - U3. Slider 20:00 to 24:00 with play/pause button (full sweep in about 10 s).
-- U4. Reachable area drawn as a raster overlay: for each reachable stop, a disk of radius = remaining egress walk (capped at 10 min), unioned. Colour by arrival time (single-hue ramp, colour-blind safe). Ground lost since 8 pm is tinted faintly.
+- U4. Reachable area drawn as a raster overlay: for each reachable stop, a disk of radius = remaining egress walk (capped at 10 min), unioned. Colour by arrival time (single-hue pale ramp, colour-blind safe). Over it, the bus network is drawn as straight links between neighbouring stops, coloured by the last step at which both ends are in reach (D24). Links already lost are thin and grey.
 - U5. Headline stat, updated live beneath the chosen time: "You can still reach P% of the area you could at 8 pm", with stops, area and the travel limit under it. Area comes from the raster, with the method stated in an info panel.
 - U6. A small line chart of area vs departure time for the current pin, with a marker at the current time.
 - U7. Info panel: definitions from section 2, data provenance, licence/attribution, known limits (section 9).
@@ -101,7 +101,7 @@ Binary layout (little-endian): connections.bin = header (uint32 count) then five
 - Feed collected April 2026; MTC may have changed timetables since.
 - Only one weekday/weekend pattern exists in the feed, so the tool cannot show Sunday vs Monday differences.
 - Walking uses straight-line distance times 1.3, not the street network. Barriers such as rivers, rail lines and compounds are ignored.
-- Bus route shapes in the feed are straight lines, so the tool draws stops and areas, not routes.
+- The feed has no road shapes, so the tool draws straight links between stops, not the line of the road, and does not name routes on them.
 - Metro and suburban rail are excluded in v1.
 - Stops far from Chennai city may have lower coordinate accuracy (59 stops used by MTC trips lie outside a rough 12.6-13.5 N, 79.9-80.6 E box; they were checked and kept, D12).
 
