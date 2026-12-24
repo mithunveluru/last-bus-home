@@ -8,7 +8,7 @@ GTFS zip (pinned by hash)
   -> web/public/data/     stops, names, connections, footpaths, trips
   -> web/src/worker/      loads the timetable, answers queries off the main thread
        web/src/engine/    pure routing and raster code
-  -> web/src/ui/          map, slider, chart, panel
+  -> web/src/ui/          three views: Get home, Plan, Map
 ```
 
 ## Pipeline
@@ -27,7 +27,7 @@ Times stay as seconds of the service day and may pass 86,400. The file layout is
 
 `scan.ts` is a connection scan: one pass over hops sorted by departure. It keeps two times per stop, the earliest by any means and the earliest by bus. The second matters because walks do not chain, so a bus rider arriving later may still walk on where an earlier walker may not.
 
-"Get me home" uses the same scan on a mirrored timetable (`reach.ts`). Every hop is reversed, time runs backwards from the arrival deadline, and the boarding buffer moves to the alighting side.
+"Get home from" uses the same scan on a mirrored timetable (`reach.ts`). Every hop is reversed, time runs backwards from the arrival deadline, and the boarding buffer moves to the alighting side.
 
 `raster.ts` paints a walking disk around each reached stop onto a 100 m grid that is square in Web Mercator, so the map can draw it as a flat image. `ui/painter.ts` blends one image into the next for display only. Area is summed from the grid with the scale corrected per row.
 
@@ -36,6 +36,23 @@ Times stay as seconds of the service day and may pass 86,400. The file layout is
 ## Worker protocol
 
 The page sends a `trip` when the pin, mode or limit changes, and a `step` when the slider moves. The worker answers with a `frame` for the current step, the `nearby` bus list, and later a `sweep` with all 49 areas for the chart. Each message carries the trip's number, so answers to an old pin are ignored. The page has at most one frame request open, so a fast drag skips steps instead of queueing them.
+
+For Get home the page sends `rides` once per pair of places. The answer holds every ride of the night that is worth taking, found by `rides.ts`, each with what to do if a change is missed. The page keeps it and filters it by the clock, so time passing costs no search. `rescue` asks for the best stop to reach by auto from now. A newer `rides` cancels an older one.
+
+## Views
+
+| File in `ui/` | Job |
+|---|---|
+| `main.ts` | Wiring: the worker, the one map, which view and screen is open |
+| `router.ts`, `link.ts` | History entries and what an address means |
+| `home.ts` | Where from, where to, the answer and one ride |
+| `going.ts`, `late.ts` | Leaving, being on the bus, and what is left after the last one |
+| `plan.ts` | How late each place can be left |
+| `reach.ts` | The map view, whose trip Plan also uses |
+| `chooser.ts`, `saved.ts` | Setting home, and keeping it on the device |
+| `finder.ts`, `choose.ts`, `words.ts`, `steps.ts` | Asking for rides, picking the rows, and wording |
+
+`choose.ts` splits the night before it looks at the clock. Otherwise the last bus would change as the evening went on.
 
 ## How correctness is checked
 

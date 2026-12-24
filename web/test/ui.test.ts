@@ -4,7 +4,9 @@ import { canCatch, lastBuses } from '../src/engine/lastBuses.ts';
 import type { Timetable } from '../src/engine/types.ts';
 import { clock, detail, headline, outlook, type Reading, wholeNumber } from '../src/ui/format.ts';
 import { createCurve } from '../src/ui/curve.ts';
-import { DEFAULT_VIEW, readLink, stepNow, writeLink } from '../src/ui/link.ts';
+import { calendarFile } from '../src/ui/calendar.ts';
+import { DEFAULT_VIEW, readLink, writeLink } from '../src/ui/link.ts';
+import { dateOf, serviceNow, stepNow } from '../src/ui/tonight.ts';
 import { connectionsOf, footpathsOf } from './toy.ts';
 
 describe('clock', () => {
@@ -27,6 +29,9 @@ describe('link', () => {
     'ignores what it cannot use: %s',
     (hash) => expect(readLink(hash, noon)).toEqual(DEFAULT_VIEW),
   );
+  it('leaves out a time nobody chose', () => {
+    expect(writeLink(DEFAULT_VIEW, false)).toBe('#lat=13.08270&lon=80.27570&max=90');
+  });
   it('opens at the present time unless the link gives one', () => {
     expect(readLink('', late).step).toBe(30);
     expect(readLink('#time=20:00', late).step).toBe(0);
@@ -101,8 +106,44 @@ describe('curve', () => {
 describe('stepNow', () => {
   it.each([
     ['2026-12-24T14:29:00Z', 0], ['2026-12-24T14:31:00Z', 1], ['2026-12-24T17:00:00Z', 30],
-    ['2026-12-24T18:29:00Z', 48], ['2026-12-24T18:31:00Z', 0], ['2026-12-24T06:00:00Z', 0],
+    ['2026-12-24T18:29:00Z', 48],
+    // Half past midnight is still tonight, not 8 pm.
+    ['2026-12-24T19:00:00Z', 48], ['2026-12-24T23:29:00Z', 48], ['2026-12-24T23:31:00Z', 0], ['2026-12-24T06:00:00Z', 0],
   ])('%s is step %i in Chennai', (now, step) => expect(stepNow(new Date(now))).toBe(step));
+});
+
+describe('serviceNow', () => {
+  it('runs on past midnight', () => {
+    expect(serviceNow(new Date('2026-12-24T16:30:00Z'))).toBe(79_200);
+    expect(serviceNow(new Date('2026-12-24T19:00:00Z'))).toBe(88_200);
+  });
+  it('puts a bus after midnight on the right date from either side of it', () => {
+    for (const now of ['2026-12-24T16:42:00Z', '2026-12-24T19:00:00Z']) {
+      expect(dateOf(91_500, new Date(now)).toISOString()).toBe('2026-12-24T19:55:00.000Z');
+    }
+  });
+});
+
+describe('calendarFile', () => {
+  const file = calendarFile({
+    title: 'Leave for the 51A, last direct bus',
+    notes: 'T. Nagar bus terminus; 10:50 pm\nHome by 11:23 pm. ' + 'தி. நகர் '.repeat(12),
+    at: new Date('2026-12-24T17:20:00Z'),
+    minutesBefore: 10,
+    made: new Date('2026-12-24T16:42:00Z'),
+  });
+  it('has the time of the bus and an alert before it', () => {
+    expect(file).toContain('\r\nDTSTART:20261224T172000Z\r\n');
+    expect(file).toContain('\r\nTRIGGER:-PT10M\r\n');
+  });
+  it('escapes text, so a stop name cannot add lines of its own', () => {
+    expect(file).toContain('SUMMARY:Leave for the 51A\\, last direct bus');
+    expect(file).toContain('terminus\\; 10:50 pm\\nHome');
+  });
+  it('keeps every line within 75 bytes', () => {
+    const longest = Math.max(...file.split('\r\n').map((line) => new TextEncoder().encode(line).length));
+    expect(longest).toBeLessThanOrEqual(75);
+  });
 });
 
 describe('lastBuses', () => {

@@ -7,12 +7,25 @@
     <meta name="theme-color" content="#d3e4ec" />
     <meta
       name="description"
-      content="Check how far Chennai's MTC buses can still take you tonight, and when you need to leave to get home."
+      content="Find your last bus home in Chennai tonight: which MTC bus, from which stop, and when to leave."
     />
-    <title>Last Bus Home: how late can you leave in Chennai?</title>
+    <title>Last Bus Home: when is your last bus in Chennai?</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   </head>
   <body>
+    <svg hidden aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.500 11.500 12 4l8.500 7.500M6 9.500V20h12V9.500" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500" /><path d="M12 7v5l3.500 2" /></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.500v13l6-2.500 6 2.500 6-2.500V4l-6 2.500L9 4zM9 4v13M15 6.500v13" /></symbol>
+      <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.500" r="1.700" /><path d="m12.500 8.500-1 5.500 3.500 3 1 4.500M11.500 14 9.500 17.500 7.500 21M12.500 8.500 8.500 10.500 7.500 13.500M12.500 8.500 15 12l2.500 1" /></symbol>
+      <symbol id="i-bus" viewBox="0 0 24 24"><path d="M7.500 4h9A2.500 2.500 0 0 1 19 6.500V17H5V6.500A2.500 2.500 0 0 1 7.500 4zM5 11.500h14M7.500 17v2.500M16.500 17v2.500M8 14.300h1M15 14.300h1" /></symbol>
+      <symbol id="i-auto" viewBox="0 0 24 24"><path d="M4 16.500V8.500A3 3 0 0 1 7 5.500h7l5.500 6v5H18M14 16.500h-4M12 5.500V12h7.500M4 12h8" /><circle cx="7.500" cy="17.500" r="2" /><circle cx="16.500" cy="17.500" r="2" /></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1h-15zM10 20h4" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M8 7l4-3.500L16 7M7 11H5v9.500h14V11h-2" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500" /><circle class="solid" cx="12" cy="12" r="2.500" /><path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22" /></symbol>
+    </svg>
     <main id="app" aria-busy="true">
       <div class="stage">
         <div id="map"></div>
@@ -26,22 +39,191 @@
       <p id="notice" class="notice" role="status" hidden></p>
 
       <div id="panel">
-        <div id="ask">
-          <header class="top">
-            <h1>
-              <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
-                <path class="mark-pin" d="M14 27s10-10.200 10-16.500a10 10 0 0 0-20 0C4 16.800 14 27 14 27z" />
-                <path class="mark-moon" d="M17.800 13.100a5 5 0 0 1-6.400-6.500 5 5 0 1 0 6.400 6.500z" />
-              </svg>
-              Last Bus Home
-            </h1>
-            <button id="open-info" class="quiet" type="button">About</button>
+        <nav id="views" aria-label="Views">
+          <a href="#home" data-view="home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home" /></svg><span>Get home</span></a>
+          <a href="#plan" data-view="plan"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock" /></svg><span>Plan</span></a>
+          <a href="#map" data-view="map"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map" /></svg><span>Map</span></a>
+        </nav>
+        <header class="top">
+          <p class="brand">
+            <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+              <path class="mark-pin" d="M14 27s10-10.200 10-16.500a10 10 0 0 0-20 0C4 16.800 14 27 14 27z" />
+              <path class="mark-moon" d="M17.800 13.100a5 5 0 0 1-6.400-6.500 5 5 0 1 0 6.400 6.500z" />
+            </svg>
+            Last Bus Home
+          </p>
+          <button id="open-info" class="quiet" type="button" data-about>About</button>
+        </header>
+
+        <section id="welcome" class="screen" data-screen="welcome" hidden>
+          <h1 id="welcome-title" class="title" tabindex="-1">When is your last bus home?</h1>
+          <p id="welcome-lead" class="lead">Two places, and you will know when to leave.</p>
+          <div id="journey-welcome">
+            <div id="journey">
+              <div class="field stack">
+                <label for="at">I'm at</label>
+                <input id="at" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                aria-autocomplete="list" aria-expanded="false" aria-controls="at-list" placeholder="Search for a stop or area" />
+                <button id="at-locate" class="tool" type="button" aria-label="Use my location" title="Use my location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-locate" /></svg></button>
+                <ul id="at-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
+              </div>
+              <button id="home-field" class="field stack" type="button">
+                <span class="field-label">Home is</span>
+                <span id="home-name" class="field-value empty">Search for a stop or area</span>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next" /></svg>
+              </button>
+              <p id="journey-message" class="message" role="status"></p>
+            </div>
+          </div>
+          <button id="find" class="main" type="button">Find my last bus</button>
+          <button id="to-map" class="quiet" type="button">Just show me the map</button>
+          <p class="fine centred">Your places stay on this device. <button class="quiet small" type="button" data-about>About</button></p>
+        </section>
+
+        <section class="screen flat" data-screen="choose" hidden>
+          <header class="bar">
+            <button class="tool" type="button" data-back aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" /></svg></button>
+            <h1 tabindex="-1">Where is home?</h1>
           </header>
+          <div class="field">
+            <label for="home-input">Home is</label>
+            <input id="home-input" data-first type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                aria-autocomplete="list" aria-expanded="false" aria-controls="home-list" placeholder="Search for a stop or area" />
+          </div>
+          <ul id="home-list" class="options here" role="listbox" aria-label="Matching places" hidden></ul>
+          <button id="point-home" class="quiet with-icon" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map" /></svg><span>Point to it on the map</span></button>
+          <p id="home-promise" class="ruled lead">Home is remembered on this device, so next time you go straight to your answer. You can change or forget it any time.</p>
+          <button id="forget-home" class="quiet" type="button" hidden>Forget my home</button>
+        </section>
+
+        <section class="screen" data-screen="point" hidden>
+          <header class="bar">
+            <button class="tool" type="button" data-back aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" /></svg></button>
+            <h1 tabindex="-1">Point to your home</h1>
+          </header>
+          <p id="pointed-name" class="sentence" role="status">Tap the map where home is.</p>
+          <div class="actions"><button id="use-pointed" class="main" type="button" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home" /></svg>This is home</button></div>
+        </section>
+
+        <section class="screen" data-screen="answer" hidden>
+          <div id="journey-answer"></div>
+          <div id="answer-body" class="body"></div>
+        </section>
+
+        <section class="screen" data-screen="ride" hidden>
+          <header class="bar">
+            <button class="tool" type="button" data-back aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" /></svg></button>
+            <h1 id="ride-title" tabindex="-1">Your ride</h1>
+            <button id="ride-share" class="tool" type="button" aria-label="Tell someone"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share" /></svg></button>
+          </header>
+          <div id="ride-body" class="body"></div>
+        </section>
+
+        <section class="screen veiled" data-screen="remind" hidden>
+          <header class="dialog-head"><h1 class="title" tabindex="-1">Remind me to leave</h1><button class="quiet" type="button" data-back>Close</button></header>
+          <p id="remind-trip" class="lead"></p>
+          <fieldset id="remind-rides" class="picks"><legend class="hidden">Which bus?</legend></fieldset>
+          <p class="early">
+            <label for="remind-early">How early</label>
+            <select id="remind-early">
+              <option value="5">5 minutes</option>
+              <option value="10" selected>10 minutes</option>
+              <option value="15">15 minutes</option>
+              <option value="20">20 minutes</option>
+              <option value="30">30 minutes</option>
+            </select>
+          </p>
+          <p class="lead">This adds an event with an alert to your phone's calendar. It works with this page closed, and nothing is sent to us.</p>
+          <div class="actions">
+            <p id="remind-said" class="message" role="status"></p>
+            <button id="remind-add" class="main" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell" /></svg>Add to my calendar</button>
+          </div>
+        </section>
+
+        <section class="screen flat now" data-screen="go" hidden>
+          <div id="go-body" class="body"></div>
+          <p id="go-said" class="hidden" role="status"></p>
+        </section>
+
+        <section class="screen" data-screen="riding" hidden>
+          <header class="bar">
+            <button class="tool" type="button" data-back aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" /></svg></button>
+            <h1 tabindex="-1">On the way home</h1>
+            <button id="riding-share" class="tool" type="button" aria-label="Tell someone"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share" /></svg></button>
+          </header>
+          <div id="riding-body" class="body"></div>
+        </section>
+
+        <section class="screen" data-screen="rescue" hidden>
+          <header class="bar">
+            <button class="tool" type="button" data-back aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" /></svg></button>
+            <h1 id="rescue-title" tabindex="-1">A way home</h1>
+            <button id="rescue-share" class="tool" type="button" aria-label="Tell someone"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share" /></svg></button>
+          </header>
+          <div id="rescue-body" class="body"></div>
+        </section>
+
+        <section class="screen veiled" data-screen="share" hidden>
+          <header class="dialog-head"><h1 class="title" tabindex="-1">Tell someone</h1><button class="quiet" type="button" data-back>Close</button></header>
+          <label class="field-name" for="share-words">Message</label>
+          <textarea id="share-words" rows="6"></textarea>
+          <label id="share-choice" class="pick">
+            <input id="share-link" type="checkbox" />
+            <span><strong id="share-label"></strong><small id="share-more"></small></span>
+          </label>
+          <div class="actions">
+            <p id="share-said" class="message" role="status"></p>
+            <button id="share-send" class="main" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share" /></svg>Send</button>
+            <button id="share-copy" class="second" type="button">Copy message</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="invite" hidden>
+          <h1 id="invite-title" class="title" tabindex="-1">You're invited tonight</h1>
+          <p class="lead">See when you would need to leave to catch your own last bus home.</p>
+          <button id="invite-home" class="field stack" type="button">
+            <span class="field-label">Your home</span>
+            <span id="invite-home-name" class="field-value empty">Search for a stop or area</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next" /></svg>
+          </button>
+          <p id="invite-message" class="message" role="status"></p>
+          <button id="invite-find" class="main" type="button">Find my last bus</button>
+          <p class="lead">Your home stays on this device. The person who sent this can't see it.</p>
+          <p class="fine">Scheduled times from April 2026, not live. Last Bus Home is an independent project, not an MTC service. <button class="quiet small" type="button" data-about>About</button></p>
+        </section>
+
+        <section class="screen flat" data-screen="stay" hidden>
+          <h1 class="title" tabindex="-1">How late can I stay?</h1>
+          <p id="stay-lead" class="lead"></p>
+          <div id="stay-search" class="field stack">
+            <label for="stay-place">Going to</label>
+            <input id="stay-place" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                aria-autocomplete="list" aria-expanded="false" aria-controls="stay-place-list" placeholder="Search for a place" />
+            <ul id="stay-place-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
+          </div>
+          <p id="stay-message" class="message" role="status"></p>
+          <ul id="stay-list"></ul>
+          <p class="fine">Scheduled times from April 2026, not live. <button class="quiet small" type="button" data-about>About</button></p>
+          <div id="evening-plan" hidden></div>
+        </section>
+
+        <section class="screen flat" data-screen="spot" hidden>
+          <header class="bar">
+            <button class="tool" type="button" data-back aria-label="Back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back" /></svg></button>
+            <h1 id="spot-title" tabindex="-1">A place</h1>
+            <button id="spot-share" class="tool" type="button" aria-label="Tell someone"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share" /></svg></button>
+          </header>
+          <div id="spot-body" class="body"></div>
+        </section>
+
+        <div id="reach" data-screen="map" hidden>
+        <h1 class="hidden" tabindex="-1">Map of how far the buses go</h1>
+        <div id="ask">
           <form id="options">
             <fieldset class="choice">
               <legend class="hidden">What do you want to know?</legend>
-              <label><input type="radio" name="mode" value="leave" checked /><span>Leave from here</span></label>
-              <label><input type="radio" name="mode" value="home" /><span>Get me home</span></label>
+              <label><input type="radio" name="mode" value="leave" checked /><span>Reach from here</span></label>
+              <label><input type="radio" name="mode" value="home" /><span>Get home from</span></label>
             </fieldset>
           </form>
           <div class="field">
@@ -60,6 +242,7 @@
         </div>
 
         <div id="sheet">
+          <div id="evening-map" hidden></div>
           <section id="evening" aria-label="Time of departure">
             <div class="clock">
               <label for="slider"><span id="when">Leave at</span> <b id="time"><span id="figures">8:00</span><small id="half"> pm</small></b></label>
@@ -87,7 +270,7 @@
             </div>
           </section>
 
-          <section class="key" aria-labelledby="key-heading">
+          <section id="key" class="key" aria-labelledby="key-heading">
             <h2 id="key-heading">Last time to leave</h2>
             <ul>
               <li><i class="until-9"></i>Before 9 pm</li>
@@ -142,26 +325,27 @@
           </p>
           <p class="byline">Made by <a href="https://github.com/mithunveluru" rel="noopener">Mithun Veluru</a></p>
         </div>
+        </div>
       </div>
     </main>
 
     <dialog id="info" aria-labelledby="info-title">
       <div class="info-head">
-        <h2 id="info-title">How late can you leave?</h2>
+        <h2 id="info-title">When is your last bus home?</h2>
         <button id="close-info" class="quiet" type="button">Close</button>
       </div>
       <p class="lead">
-        Chennai gets smaller at night. Each last bus takes a few more streets with it, until the
-        places you could reach at 8 pm are out of range. This map lets you watch that happen from
-        wherever you are standing.
+        Say where you are and where home is. You get the last bus of the evening, the last one
+        without a change, and what is left if you miss them.
       </p>
       <p>
-        It is not a journey planner, and it is not run by MTC. Confirm your bus before you depend on it.
+        It plans one thing only, the way home tonight. It is not run by MTC, so confirm your bus before you depend on it.
       </p>
       <h3>The idea behind it</h3>
       <p>
         It began with a question everyone out late has asked: can I still get a bus home? A
-        timetable answers for one route at a time. A map can answer for the whole city at once.
+        timetable answers for one route at a time. This answers for the whole city at once, and the
+        map shows Chennai getting smaller as the last buses go.
       </p>
       <h3>Who made it</h3>
       <div class="maker">
@@ -186,11 +370,14 @@
       <details>
         <summary>How it works things out</summary>
       <ul>
-        <li>You walk up to 10 minutes from the pin to a stop, ride and change MTC buses, then walk up to 10 minutes from any stop you reach. The whole trip fits in the limit you choose.</li>
+        <li>Your ways home are all the rides of the night that no other ride beats. A ride with fewer changes wins, unless the other gets you home more than 15 minutes sooner. No ride has more than 4 buses or takes longer than 90 minutes. If there is none, rides of up to 2 hours count.</li>
+        <li>The last bus is the last one before a gap of more than an hour. Any after that are night buses, listed under "Later tonight". If buses still run in the last hour of the timetable, nobody can say from it which is the last, so none is named.</li>
+        <li>When the last bus has gone, the page looks for a stop up to 5 km away, and less than half the way home, that still has a direct bus. It allows 5 minutes to find an auto and a speed of 15 km/h. These are guesses, and so are distances by road, taken as 1.4 times the straight line.</li>
+        <li>On the map, you walk up to 10 minutes from the pin to a stop, ride and change MTC buses, then walk up to 10 minutes from any stop you reach. The whole trip fits in the limit you choose.</li>
         <li>You are at a stop at least 1 minute before a bus leaves. You can change to another stop up to 5 minutes away on foot.</li>
         <li>Walking is 4.5 km/h along a path 1.3 times the straight line.</li>
         <li>"Leave by" is the latest departure, checked every 5 minutes from 8 pm to 12 am, that still works within your limit. For an area such as Adyar it means any stop within about 450 m of its centre.</li>
-        <li>"Get me home" turns this around. The pin is home, and the map shows where you could set off at the chosen time and still be home within the limit.</li>
+        <li>"Get home from" turns this around. The pin is home, and the map shows where you could set off at the chosen time and still be home within the limit.</li>
         <li>The colour of a street is the last time you can leave and still reach it, even if there is a gap earlier in the evening.</li>
         <li>Dots are real stops. The shaded area is an estimate: a walking circle around each stop you reach, measured on a 100 m grid. It can cover water or land you cannot cross.</li>
         <li>The percentage compares shaded area with 8:00 pm from the same pin. It can rise when a bus falls just inside the limit.</li>
@@ -199,9 +386,12 @@
       </details>
       <h3>Privacy</h3>
       <p>
-        Everything is worked out on your device. Your location and searches are never sent. The
-        background map comes from OpenFreeMap, which can see which map area you view. A link you
-        share contains the pin.
+        Everything is worked out on your device. Your location and searches are never sent. Home is
+        remembered on this device only, and you can change or forget it where you set it. Where you
+        are is not kept. A link to a ride contains its two places, a link to the map contains the
+        pin, and an invitation contains only the place you are going to. The background map comes
+        from OpenFreeMap, which can see which map area you view. "Directions" opens Google Maps with
+        the bus stop as the destination.
       </p>
       <h3>Credits</h3>
       <p>

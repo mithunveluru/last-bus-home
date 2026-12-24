@@ -38,6 +38,12 @@ describe('search', () => {
     const found = gazetteer.search('anna nagar').filter((place) => place.name === 'Anna Nagar');
     expect(found.map((place) => place.hint)).toEqual([undefined, 'near T. Nagar']);
   });
+  it('forgives a slip in the spelling, but only when nothing matches as typed', () => {
+    expect(names('panagel park')).toEqual(['Panagal Park']);
+    expect(names('anna nager west')).toEqual(['Anna Nagar West Depot']);
+    expect(names('west')).toEqual(['Anna Nagar West Depot']);
+    expect(names('panx')).toEqual([]);
+  });
   it('finds nothing for nonsense', () => expect(names('zzzz')).toEqual([]));
 });
 

@@ -2,7 +2,7 @@ import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
 
 const TILES = 'https://tiles.openfreemap.org';
 
-const LAND = '#fafcfb';
+export const LAND = '#fafcfb';
 /** The panel is this colour too (--sea in app.css), so that the two read as one sheet of water. */
 export const WATER = '#d3e4ec';
 const SHALLOW = '#bcd5e0';
@@ -21,6 +21,10 @@ const oneOf = (...classes: string[]): ExpressionSpecification => [
 const widthBy = (...stops: number[]): ExpressionSpecification =>
   ['interpolate', ['exponential', 1.5], ['zoom'], ...stops] as unknown as ExpressionSpecification;
 
+/** As --after-11 and --mark in app.css. On a way home the first bus and the later ones. */
+export const FIRST_BUS = '#0e4f6e';
+export const ACCENT = '#a30f60';
+
 /** When a street drops out of reach, by slider step: before 9 pm, by 10, by 11, later, midnight. */
 export const STREET_COLOUR: ExpressionSpecification = [
   'step',
@@ -31,9 +35,9 @@ export const STREET_COLOUR: ExpressionSpecification = [
   25,
   '#2a7d98',
   37,
-  '#0e4f6e',
+  FIRST_BUS,
   48,
-  '#a30f60',
+  ACCENT,
 ];
 export const STREET_GONE = '#c9d3d6';
 

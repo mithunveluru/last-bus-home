@@ -94,3 +94,38 @@ This reverses the first point of D23. The night sky, the skyline and the moon ar
 - In the phone search card the field's focus outline is drawn inside the field, so it does not cross the tabs.
 - The walking tint still lies over the sea near the shore, as the measured area does. The coast is drawn above the tint so that the edge stays clear.
 - The coast was checked with real map tiles from the widest zoom to street level. No tile seams showed, so the ink line stays.
+
+## D29. Name the bus home (2026-12-24)
+v1 refused to be a journey planner, so it said "leave by 11:15 pm" without saying which bus. That is not something a person can act on at night. The app now finds rides between two points, the pin and home, and shows the buses, stops and changes. It still plans nothing else, and every ride says that it is scheduled, not live. A ride with fewer changes wins unless the other is more than 15 minutes sooner, because a missed change late at night costs far more than the wait. "Last" means the last before a gap of over an hour: from T. Nagar to Velachery that is 11:20 pm, although one more bus runs at 1:25 am, which is listed as a night bus. Change if: spot checks show the changes it proposes are not makeable.
+
+## D30. The page keeps up with the clock (2026-12-24)
+After midnight the page used to open at 8 pm, and "Leave now" stayed at the time the page was opened. Until 5 am it is now still tonight, and the time follows the clock until someone chooses one. The link holds a time only if it was chosen, because a saved one reopened the page in the past.
+
+## D31. A rescue by auto (2026-12-24)
+When the last bus has gone, a stop a short auto ride away often still has a direct bus home. The app offers the best one. Auto speed and waiting time are estimates, so the page gives the distance and never a fare. Change if: the estimate proves too tight.
+
+## D32. Three views, and the front page is the question (2026-12-24)
+The page now opens on "When is your last bus home?" instead of the map. The map is one of three views and keeps its links: any address with one of its old parts opens it. The two choices above it are now "Reach from here" and "Get home from", so that they do not share a name with the new view. There is no router library, because the browser's history does everything needed. What is on a screen stays in memory, and history holds only the screen's name, so that no place is written there.
+
+## D33. Home stays out of the address (2026-12-24)
+With home saved, the map opens on "Get home from" with the pin at home. Its link would then hold the user's home, so the address stays `#map` until they move the pin or open a link. The other choices on the map do not enter the address either while the pin is at home. That is the price of never showing someone's home in a screenshot or a browser history.
+
+## D34. What a ride says (2026-12-24)
+- The big time and the countdown are for the bus, because that is what the timetable and the sign at the stop say. Setting off is a step of its own, 5 minutes earlier than it needs to be.
+- Times after midnight always say am, also where the design left it out: "Home 12:05" could be read as noon.
+- The last direct bus goes unnamed when it may not be the last, that is within an hour of the end of the timetable.
+- Before 8 pm there is no "next" ride, because the timetable here starts at 8 pm. The countdown starts at 6 pm.
+- Privacy wording says "this device", because the page is used on computers too.
+
+## D35. Catching and missing a bus (2026-12-24)
+- "Leave now" opens by itself only for a ride the user opened or set a reminder for, never for one from a shared link. Once closed it stays closed for that ride, and a bar leads back to it.
+- Until a bus is a minute late it is not called missed. If the rescue is needed while the last bus is still on its way, because the walk to it is too long, the page says that it is too late for it, not that it has gone.
+- "I missed it" puts that ride and all before it aside.
+- A rescue plan stays as it was until its bus has gone. The new one starts from where the user first was, as the timetable cannot know better, so it also names the next bus from the stop they may already be waiting at.
+- A shared rescue link starts at the stop, not where the sender is.
+
+## D36. How late can I stay? (2026-12-24)
+The list uses the sweep behind the map, exact to 5 minutes, instead of a search for rides from every place. That keeps it quick, and leaves the number of changes to the screen of one place. The two can differ by a few minutes: the list counts any stop within 450 m of the place, while a ride starts from its centre. The list also counts night buses, as the sweep does, so the screen of one place names the first of them after the last ride of the evening. On a phone the map is one tap away. On a wide screen it is beside the list, with the slider under it.
+
+## D37. One map, one more source (2026-12-24)
+The way home is drawn on the same map from a single extra source: the first bus in the dark blue of streets after 11 pm, later ones in the dark pink, walks and auto rides dotted. The reach, its colours and its stops step back while it shows. The map remembers where the user had left it. Names on it use the font the basemap already loads. The screen is painted before the map is redrawn, because drawing the map is the slow part. A screen fades in from 60 percent and not from nothing: with the map busy in a software renderer the fade was held at its first frame for over 2 seconds, which left an empty panel. On a phone the map credit covers the start of the ride, so outside the Map view it folds up to its button after 5 seconds, as OpenStreetMap's attribution guidelines allow.

@@ -37,8 +37,11 @@
   --glide: 420ms cubic-bezier(0.22, 1, 0.36, 1);
   --fade: 260ms ease-out;
 
+  /* The bar with the three views, at the foot of a phone */
+  --bar: 64px;
+
   /* How much of the sheet shows before scrolling on a phone */
-  --peek: 318px;
+  --peek: calc(318px + var(--bar));
 
   --font: 'Hanken Grotesk Variable', system-ui, sans-serif;
 }
@@ -48,7 +51,7 @@
 }
 
 html {
-  scroll-padding: 300px 0 40px;
+  scroll-padding: 300px 0 calc(40px + var(--bar));
 }
 
 body {
@@ -68,7 +71,9 @@ h3 {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -136,12 +141,12 @@ button {
   gap: 18px;
   margin-top: calc(100vh - var(--peek));
   margin-top: calc(100svh - var(--peek));
-  padding: 0 var(--gutter) 28px;
+  padding: 0 var(--gutter) calc(28px + var(--bar));
   border-top: 1px solid var(--ink);
   background: var(--sea);
 }
 
-h1 {
+.brand {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -177,21 +182,82 @@ h1 {
   text-decoration-thickness: 2px;
 }
 
-/* The search card has no room for the name, but screen readers still get it. */
-#ask h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+/* A phone has no room for the name, and About is at the foot of each screen instead. */
+.brand,
+#open-info {
+  display: none;
 }
 
-/* Lies over the empty end of the row of tabs. */
-#open-info {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  right: 16px;
+/* On the map it lies over the empty end of the row of tabs. */
+[data-view='map'] #open-info {
+  position: fixed;
+  z-index: 3;
+  top: 12px;
+  right: 28px;
+  display: block;
+}
+
+[data-view='map']:has(#ask:focus-within) #open-info {
+  z-index: 5;
+}
+
+#reach {
+  display: contents;
+}
+
+/* The views. */
+#views {
+  position: fixed;
+  z-index: 6;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: var(--bar);
+  border-top: 1px solid var(--rule);
+  background: var(--sea);
+}
+
+#views a {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+#views a[aria-current] {
+  color: var(--mark);
+}
+
+#views a:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#views a:focus-visible {
+  outline-offset: -3px;
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.solid {
+  fill: currentcolor;
+  stroke: none;
 }
 
 #options {
@@ -325,7 +391,8 @@ h1 {
   padding-left: 16px;
 }
 
-#locate {
+#locate,
+.tool {
   display: grid;
   flex: none;
   place-items: center;
@@ -338,7 +405,8 @@ h1 {
   cursor: pointer;
 }
 
-#locate:focus-visible {
+#locate:focus-visible,
+.field .tool:focus-visible {
   outline-offset: -3px;
 }
 
@@ -999,6 +1067,7 @@ h2 {
 }
 
 .source,
+.fine,
 .byline {
   color: var(--quiet);
   font-size: 13px;
@@ -1205,6 +1274,992 @@ dialog li {
   cursor: pointer;
 }
 
+/* One screen of the get home or plan view. On a phone the map shows above it, `--window` tall. */
+.screen {
+  --window: 0px;
+
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: calc(100vh - var(--window));
+  min-height: calc(100svh - var(--window));
+  margin-top: var(--window);
+  padding: 18px var(--gutter) 24px;
+  border-top: 1px solid var(--ink);
+  background: var(--sea);
+  animation: change var(--fade);
+}
+
+/* A busy map can hold a fade up at its first frame, so the words are readable from the start. */
+@keyframes change {
+  from {
+    opacity: 0.6;
+  }
+}
+
+.screen.flat {
+  border-top: 0;
+}
+
+.screen:where(:has(> .bar)) {
+  --window: 60px;
+}
+
+[data-screen='welcome'] {
+  --window: clamp(120px, 36svh, 330px);
+}
+
+[data-screen='answer'] {
+  --window: clamp(120px, 26.5svh, 240px);
+
+  padding-top: 8px;
+  padding-bottom: calc(24px + var(--bar));
+}
+
+[data-screen='ride'] {
+  --window: clamp(170px, 30svh, 270px);
+}
+
+[data-screen='rescue'] {
+  --window: clamp(180px, 36svh, 320px);
+}
+
+[data-screen='riding'] {
+  --window: clamp(180px, 40svh, 350px);
+}
+
+[data-screen='invite'] {
+  --window: clamp(120px, 34svh, 300px);
+}
+
+.veiled {
+  --window: clamp(100px, 29svh, 260px);
+}
+
+[data-screen='point'] {
+  --window: calc(100svh - 190px);
+}
+
+/* Nothing is on the map in these. */
+[data-at='answer']:is([data-kind='none'], [data-kind='stuck']) .screen {
+  --window: 0px;
+
+  border-top: 0;
+}
+
+#app[data-map='none'] .screen {
+  --window: 0px;
+
+  border-top: 0;
+}
+
+#app[data-map='none'] .screen:has(> .bar) {
+  --window: 60px;
+}
+
+[data-screen='stay'] {
+  padding-bottom: calc(24px + var(--bar));
+}
+
+.stage::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: var(--sea);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Buttons at the end of a screen rest on its foot when there is room to spare. */
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.bar {
+  position: fixed;
+  z-index: 4;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 60px;
+  padding: 0 calc(var(--gutter) - 10px);
+  background: var(--sea);
+}
+
+.bar h1 {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.bar .tool {
+  margin: 0;
+}
+
+.dialog-head,
+.trip,
+.headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.trip {
+  font-weight: 600;
+}
+
+.trip p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* The heading takes the focus when a screen opens, but it is nothing to press. */
+h1:focus,
+h2[tabindex]:focus {
+  outline: none;
+}
+
+.screen .lead {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 16px;
+}
+
+.screen .sentence {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.big-label {
+  display: block;
+  color: var(--quiet);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+
+.big-time {
+  display: block;
+  font-size: 68px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.big-time small {
+  font-size: 26px;
+  letter-spacing: normal;
+}
+
+.main,
+.second {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--mark);
+  color: var(--field);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.second:not(.main) {
+  background: var(--field);
+  color: var(--ink);
+}
+
+.main:hover,
+.second:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.main:disabled {
+  background: var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: default;
+}
+
+.hurry .icon {
+  margin-left: auto;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--field);
+  cursor: pointer;
+}
+
+.quiet.small {
+  font-size: inherit;
+}
+
+.quiet.with-icon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.with-icon span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A link inside a sentence keeps the line height. What can be tapped is taller than what shows. */
+:is(.lead, .fine, .rather) .quiet {
+  position: relative;
+  min-height: 0;
+  font-size: inherit;
+}
+
+:is(.lead, .fine, .rather) .quiet::before {
+  position: absolute;
+  inset: -12px -6px;
+  content: '';
+}
+
+.screen .second .icon,
+.screen .main .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.fine .quiet {
+  color: var(--link);
+}
+
+.centred,
+#to-map {
+  text-align: center;
+}
+
+.ruled {
+  width: 100%;
+  padding-top: 14px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.ruled h2,
+.ruled h3 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* The two places. */
+#journey {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.field.stack {
+  position: relative;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+button.field {
+  cursor: pointer;
+}
+
+.field.stack > label,
+.field.stack > .field-label {
+  position: absolute;
+  top: 9px;
+  left: 16px;
+  padding: 0;
+  color: var(--gone);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.field.stack input,
+.field-value {
+  flex: 1;
+  min-width: 0;
+  height: 60px;
+  padding: 22px 12px 0 16px;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 32px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-value.empty {
+  color: var(--gone);
+  font-weight: 400;
+}
+
+.field.stack > .icon {
+  width: 20px;
+  margin-right: 18px;
+}
+
+.tool .icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* On the screen for home the matches are part of the page. */
+.options.here {
+  position: static;
+  max-height: none;
+  box-shadow: none;
+}
+
+/* Now, the rides below and the last one. */
+.night {
+  position: relative;
+  height: 44px;
+}
+
+.night::before,
+.night-track {
+  position: absolute;
+  top: 12px;
+  height: 2px;
+  background: var(--rule);
+  content: '';
+}
+
+.night::before {
+  right: 0;
+  left: 0;
+}
+
+.night-track {
+  background: var(--ink);
+}
+
+.night-now,
+.night-ride,
+.night-last {
+  position: absolute;
+  top: 13px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+.night-last {
+  width: 18px;
+  height: 18px;
+}
+
+.night-now {
+  width: 22px;
+  height: 22px;
+  border: 4px solid var(--field);
+  background: var(--mark);
+}
+
+.night-now-label,
+.night-last-label {
+  position: absolute;
+  top: 26px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.night-now-label {
+  color: var(--mark);
+}
+
+.rows,
+#stay-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li,
+#stay-list li {
+  border-top: 1px solid var(--rule);
+}
+
+.later {
+  margin-top: 16px;
+}
+
+.way {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) auto auto;
+  gap: 4px 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.way .icon,
+.going .icon,
+.take .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.way:hover strong,
+.going:hover,
+.stay:hover .stay-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.way-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.way-bus strong,
+.way-bus small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.way-bus strong {
+  font-weight: 600;
+}
+
+.way-bus small,
+.way-home {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.way-bus .hot {
+  color: var(--mark);
+}
+
+.way-home {
+  font-variant-numeric: tabular-nums;
+}
+
+.going {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wide-only {
+  display: none;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* A ride, step by step. The line runs from one round icon to the next. */
+.steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  line-height: 1.3;
+}
+
+.step:not(:last-child)::before {
+  position: absolute;
+  top: 40px;
+  bottom: -16px;
+  left: 19px;
+  width: 2px;
+  background: var(--rule);
+  content: '';
+}
+
+.step-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--field);
+}
+
+.step-icon .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.ride .step-icon {
+  background: var(--mark);
+  color: var(--field);
+}
+
+.step-main,
+.step-more {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.step-main,
+.step-time {
+  font-weight: 700;
+}
+
+.step-more {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.step-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.note,
+.card {
+  padding: 13px 16px;
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.note {
+  font-size: 15px;
+}
+
+.rather strong {
+  white-space: nowrap;
+}
+
+/* Late. */
+.card {
+  display: grid;
+  gap: 6px;
+}
+
+.card-head,
+.wait {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-head strong,
+.wait > strong {
+  flex: none;
+}
+
+.take {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mark);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.take:hover,
+.wait:hover span strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wait {
+  min-height: 60px;
+  padding: 12px 0 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wait small {
+  display: block;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.card + .wait,
+.card + .ruled {
+  border-top: 0;
+}
+
+.over {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+/* The only screen that is all accent. */
+[data-screen='go'].screen {
+  --rule: rgb(255 255 255 / 0.4);
+
+  background: var(--mark);
+  color: var(--field);
+}
+
+.now .quiet {
+  color: var(--field);
+}
+
+.now :focus-visible {
+  outline-color: var(--field);
+}
+
+.countdown {
+  padding: 7svh 0 14px;
+}
+
+.go-title {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.countdown .big-time {
+  margin: 4px 0 14px;
+  font-size: 128px;
+}
+
+.countdown .big-time small {
+  font-size: 34px;
+}
+
+.go-more {
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.go-bus {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 0;
+  border: solid var(--rule);
+  border-width: 1px 0;
+}
+
+.go-bus p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.go-bus p > * {
+  display: block;
+}
+
+.go-route {
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.place-title {
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.get-off .sentence {
+  margin-top: 10px;
+}
+
+/* Reminders and messages. */
+.picks {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.picks .pick {
+  border-top: 1px solid var(--rule);
+}
+
+.pick input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--mark);
+}
+
+.pick strong,
+.pick small {
+  display: block;
+}
+
+.pick small {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.early {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border: solid var(--rule);
+  border-width: 1px 0;
+  font-weight: 700;
+}
+
+.early select {
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.field-name {
+  font-weight: 700;
+}
+
+#share-words {
+  display: block;
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--field);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* How late each place can be left. */
+.stay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stay-name {
+  overflow-wrap: anywhere;
+}
+
+.stay-until {
+  font-variant-numeric: tabular-nums;
+}
+
+.none .stay {
+  color: var(--gone);
+  font-weight: 500;
+}
+
+.stay-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  background: var(--shallow);
+}
+
+.stay-bar i {
+  display: block;
+  height: 100%;
+  background: var(--colour);
+}
+
+.stay-bar.until-9 {
+  --colour: var(--until-9);
+}
+
+.stay-bar.until-10 {
+  --colour: var(--until-10);
+}
+
+.stay-bar.until-11 {
+  --colour: var(--until-11);
+}
+
+.stay-bar.after-11 {
+  --colour: var(--after-11);
+}
+
+.stay-bar.past-12 {
+  --colour: var(--past-12);
+}
+
+/* The main button stays in reach while a long ride scrolls under it. */
+@media (min-height: 521px) {
+  .actions:last-child {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin-bottom: -24px;
+    padding-bottom: 24px;
+    background: inherit;
+  }
+
+  .body {
+    background: inherit;
+  }
+}
+
+@media (max-width: 859px) and (min-height: 521px), (max-width: 599px) {
+  /* These have their own way back, or nothing to go to yet. */
+  [data-view]:is(
+      [data-at='welcome'],
+      [data-at='choose'],
+      [data-at='point'],
+      [data-at='ride'],
+      [data-at='remind'],
+      [data-at='go'],
+      [data-at='riding'],
+      [data-at='rescue'],
+      [data-at='share'],
+      [data-at='spot'],
+      [data-at='invite']
+    )
+    #views {
+    display: none;
+  }
+
+  #journey-answer {
+    display: none;
+  }
+
+  /* The slider belongs to the map, which the list covers here. */
+  [data-view='plan'] :is(#evening, .key) {
+    display: none;
+  }
+
+  [data-view]:is([data-at='remind'], [data-at='share']) .stage::after {
+    opacity: 0.55;
+  }
+
+  /* The zoom buttons would fill the little of the map that shows. */
+  [data-view]:not([data-at='map'], [data-at='point']) .maplibregl-ctrl-group {
+    display: none;
+  }
+
+  [data-view]:not([data-at='map']) #map .maplibregl-ctrl-bottom-left {
+    top: 0;
+    bottom: auto;
+  }
+
+  [data-view]:not([data-at='map']):is(
+      [data-at='point'],
+      [data-at='ride'],
+      [data-at='riding'],
+      [data-at='rescue']
+    )
+    #map
+    .maplibregl-ctrl-bottom-left {
+    top: 60px;
+  }
+
+  [data-view]:not([data-view='map']) .notice {
+    top: 68px;
+  }
+}
+
 /* Wide screens, and phones held sideways: the map meets the panel as land meets the sea. */
 @media (min-width: 860px), (min-width: 600px) and (max-height: 520px) {
   html {
@@ -1231,8 +2286,9 @@ dialog li {
   }
 
   #ask {
+    order: 2;
     gap: 6px;
-    padding: 12px var(--gutter);
+    padding: 6px var(--gutter) 12px;
     background: none;
     box-shadow: none;
   }
@@ -1241,15 +2297,17 @@ dialog li {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 12px var(--gutter) 0;
   }
 
-  #ask h1,
-  #open-info {
+  .brand {
+    display: flex;
+  }
+
+  #open-info,
+  [data-view='map'] #open-info {
     position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
+    display: block;
   }
 
   #options {
@@ -1266,6 +2324,7 @@ dialog li {
   }
 
   #sheet {
+    order: 2;
     flex: 1;
     align-content: start;
     min-height: 0;
@@ -1283,6 +2342,131 @@ dialog li {
 
   #map .maplibregl-ctrl-bottom-left {
     bottom: 0;
+  }
+
+  .screen {
+    order: 2;
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+    padding: 12px var(--gutter) 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+
+  /* The panel scrolls, and its padding would leave a gap below the button. */
+  .actions:last-child {
+    bottom: -24px;
+  }
+
+  .screen > *,
+  .body > * {
+    flex-shrink: 0;
+  }
+
+  .bar {
+    position: static;
+    height: 48px;
+    margin: 0 -10px;
+    padding: 0;
+  }
+
+  [data-at='go'] #panel {
+    background: var(--mark);
+  }
+
+  [data-at='go'] :is(.top, #views) {
+    display: none;
+  }
+
+  .countdown {
+    padding-top: 16px;
+  }
+
+  /* Both places are in the form above. */
+  #answer-body .trip:not(.linked),
+  .phone-only {
+    display: none;
+  }
+
+  .wide-only {
+    display: contents;
+  }
+
+  /* One card with a line between the two places. */
+  [data-at='answer'] #journey {
+    gap: 0;
+    border-radius: var(--radius);
+    background: var(--field);
+  }
+
+  [data-at='answer'] #journey .field {
+    min-height: 48px;
+  }
+
+  [data-at='answer'] #home-field {
+    border-top: 1px solid var(--rule);
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
+  [data-at='answer'] #journey :is(label, .field-label) {
+    top: 0;
+    font-size: 16px;
+    line-height: 48px;
+  }
+
+  [data-at='answer'] #journey :is(input, .field-value) {
+    height: 48px;
+    padding: 0 8px 0 94px;
+    line-height: 48px;
+  }
+
+  [data-at='answer'] #journey-message {
+    padding: 0 16px 12px;
+  }
+
+  [data-at='answer'] #home-field .icon,
+  .headline .round {
+    display: none;
+  }
+
+  /* The chart of the map view, small, at the foot of the list. */
+  [data-view='plan'] #evening {
+    top: auto;
+    bottom: -24px;
+    margin-top: auto;
+    padding: 12px var(--gutter) 24px;
+    border-top: 1px solid var(--rule);
+  }
+
+  [data-view='plan'] #reading {
+    display: none;
+  }
+
+  [data-view='plan'] .clock {
+    align-items: center;
+  }
+
+  [data-view='plan'] .clock label {
+    display: block;
+    font-weight: 600;
+  }
+
+  [data-view='plan'] :is(#when, #time, #half) {
+    margin: 0;
+    color: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+
+  [data-view='plan'] #play {
+    width: 44px;
+    height: 44px;
+    margin: 0;
   }
 }
 
@@ -1302,6 +2486,32 @@ dialog li {
 
   .key {
     display: none;
+  }
+
+  /* The foot of the panel, as at the foot of an upright phone. */
+  #views {
+    position: static;
+    order: 3;
+    flex: none;
+  }
+
+  .top {
+    padding-top: 6px;
+  }
+
+  .way {
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+  }
+
+  .way .icon {
+    display: none;
+  }
+
+  [data-view='plan'] #evening {
+    top: auto;
+    bottom: 12px;
+    padding: 8px 20px;
+    border: 0;
   }
 
   .clock {
@@ -1356,13 +2566,46 @@ dialog li {
     --gutter: 32px;
   }
 
+  .top {
+    padding-top: 20px;
+  }
+
+  /* Tabs, like the choices on the map view. */
+  #views {
+    position: static;
+    order: 1;
+    display: flex;
+    flex: none;
+    gap: 24px;
+    height: 48px;
+    padding: 0 var(--gutter);
+    border: 0;
+  }
+
+  #views a {
+    font-size: 16px;
+  }
+
+  #views a[aria-current] {
+    color: var(--ink);
+    background: linear-gradient(var(--mark), var(--mark)) bottom / 100% 3px no-repeat;
+  }
+
+  #views .icon {
+    display: none;
+  }
+
+  .screen {
+    padding-top: 16px;
+  }
+
   #panel {
     width: var(--panel);
   }
 
   #ask {
     gap: 10px;
-    padding: 20px var(--gutter) 6px;
+    padding: 12px var(--gutter) 6px;
   }
 
   #sheet {

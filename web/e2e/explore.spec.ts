@@ -50,7 +50,7 @@ test('clicking the map moves the pin and changes the answer', async ({ page }) =
   const before = await page.locator('#sentence').textContent();
   await page.locator('#map').click({ position: { x: 800, y: 400 } });
   await expect(page.locator('#sentence')).not.toHaveText(before ?? '');
-  await expect(page).toHaveURL(/#lat=1[23]\.\d+&lon=80\.\d+&time=20:00&max=90$/);
+  await expect(page).toHaveURL(/#lat=1[23]\.\d+&lon=80\.\d+&max=90$/);
 });
 
 test('dragging the pin moves it', async ({ page }) => {
@@ -100,7 +100,7 @@ test('home mode and travel limit change the answer and the link', async ({ page 
   const hour = await narrow('60 min');
   await expect(page).toHaveURL(/max=60/);
   expect(await narrow('120 min')).toBeGreaterThan(hour);
-  await page.getByRole('radio', { name: 'Get me home' }).check();
+  await page.getByRole('radio', { name: 'Get home from' }).check();
   await expect(page.locator('#answer')).toContainText('get home from');
   await expect(page.locator('#buses-heading')).toHaveText('Last buses into your area');
   await expect(page).toHaveURL(/mode=home/);
