@@ -8,7 +8,7 @@ import { clock, distance } from './format.ts';
 import { createGoing } from './going.ts';
 import { createLate } from './late.ts';
 import { type Address, rideLink } from './link.ts';
-import { locate, mayLocate } from './locate.ts';
+import { LOCATING, locate, mayLocate } from './locate.ts';
 import { bigTime, FAILED, heading, sourceLine } from './parts.ts';
 import { placeShape, rideShape } from './route.ts';
 import type { SavedPlace } from './saved.ts';
@@ -475,8 +475,10 @@ export function createHome(context: Context) {
     resting: () => start?.name ?? '',
     choose: setStart,
   });
-  byId('at-locate').addEventListener('click', () =>
-    locate((point) => setStart(describe(point)), (message) => (journeyMessage.textContent = message)));
+  byId('at-locate').addEventListener('click', () => {
+    journeyMessage.textContent = LOCATING;
+    locate((point) => setStart(describe(point)), (message) => (journeyMessage.textContent = message));
+  });
 
   const pickHome = () => {
     // Where to go on to is decided once home is known, in `homeChanged`.
@@ -554,6 +556,10 @@ export function createHome(context: Context) {
       showAll = false;
     },
     start: () => start,
+    /** Takes a spot that was tapped on the map behind the first screen. */
+    tapped(point: Point) {
+      if (open && screen === 'welcome' && !failed) setStart(describe(point));
+    },
     fail() {
       failed = true;
       startInput.disabled = true;

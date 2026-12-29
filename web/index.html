@@ -62,7 +62,7 @@
             <div id="journey">
               <div class="field stack">
                 <label for="at">I'm at</label>
-                <input id="at" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                <input id="at" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
                 aria-autocomplete="list" aria-expanded="false" aria-controls="at-list" placeholder="Search for a stop or area" />
                 <button id="at-locate" class="tool" type="button" aria-label="Use my location" title="Use my location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-locate" /></svg></button>
                 <ul id="at-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
@@ -87,7 +87,7 @@
           </header>
           <div class="field">
             <label for="home-input">Home is</label>
-            <input id="home-input" data-first type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            <input id="home-input" data-first type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
                 aria-autocomplete="list" aria-expanded="false" aria-controls="home-list" placeholder="Search for a stop or area" />
           </div>
           <ul id="home-list" class="options here" role="listbox" aria-label="Matching places" hidden></ul>
@@ -197,7 +197,7 @@
           <p id="stay-lead" class="lead"></p>
           <div id="stay-search" class="field stack">
             <label for="stay-place">Going to</label>
-            <input id="stay-place" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            <input id="stay-place" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
                 aria-autocomplete="list" aria-expanded="false" aria-controls="stay-place-list" placeholder="Search for a place" />
             <ul id="stay-place-list" class="options" role="listbox" aria-label="Matching places" hidden></ul>
           </div>
@@ -228,7 +228,7 @@
           </form>
           <div class="field">
             <label id="from-label" for="from">Leaving from</label>
-            <input id="from" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            <input id="from" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
               aria-autocomplete="list" aria-expanded="false" aria-controls="from-list" placeholder="Search for a stop or area" disabled />
             <button id="locate" type="button" aria-label="Use my location" title="Use my location">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -290,7 +290,7 @@
             <ul id="places"></ul>
             <div class="field small">
               <label class="hidden" for="add-place">Check another place</label>
-              <input id="add-place" type="text" role="combobox" autocomplete="off" spellcheck="false" enterkeyhint="search"
+              <input id="add-place" type="text" role="combobox" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
                 aria-autocomplete="list" aria-expanded="false" aria-controls="add-place-list" placeholder="Check another place" disabled />
               <ul id="add-place-list" class="options upward" role="listbox" aria-label="Matching places" hidden></ul>
             </div>

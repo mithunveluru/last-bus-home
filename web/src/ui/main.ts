@@ -276,6 +276,7 @@ async function startMap() {
         notice.hidden = available;
       },
       insets,
+      (point) => home.tapped(point),
     );
     map = created;
     if (ready) created.showStops(ready);

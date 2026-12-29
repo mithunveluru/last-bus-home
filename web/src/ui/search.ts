@@ -28,6 +28,7 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
   let places: Place[] = [];
   let active = -1;
   let quiet = false;
+  const invitation = input.placeholder;
 
   const close = () => {
     list.hidden = true;
@@ -82,7 +83,9 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
   };
 
   input.addEventListener('focus', () => {
-    input.select();
+    // Selecting the old name is not enough: a phone puts the cursor back inside it after the tap.
+    input.placeholder = resting() || invitation;
+    input.value = '';
     if (!quiet) open('');
   });
   input.addEventListener('click', () => {
@@ -91,11 +94,13 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
   input.addEventListener('input', () => open(input.value));
   input.addEventListener('blur', () => {
     close();
+    input.placeholder = invitation;
     input.value = resting();
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       input.value = resting();
+      input.select();
       close();
     } else if (event.key === 'Enter') {
       event.preventDefault();

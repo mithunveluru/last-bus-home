@@ -7,7 +7,7 @@ import { byId } from './dom.ts';
 import { createFold } from './fold.ts';
 import { clock, outlook } from './format.ts';
 import { DEFAULT_VIEW, readLink, type View, writeLink } from './link.ts';
-import { locate } from './locate.ts';
+import { LOCATING, locate } from './locate.ts';
 import type { Insets, ReachMap } from './map.ts';
 import { still } from './motion.ts';
 import { showLastBuses, showNoService, showPlaces, showReading } from './panel.ts';
@@ -340,18 +340,17 @@ export function createReach({ ask, getMap, gazetteer, getHome, rename, onSweep }
     },
   });
 
-  byId('locate').addEventListener('click', () =>
-    locate(
-      (point) => {
-        setPin(point);
-        getMap()?.movePin(point);
-      },
-      (message) => {
-        fromMessage.textContent = message;
-        fromMessage.hidden = false;
-      },
-    ),
-  );
+  const say = (message: string) => {
+    fromMessage.textContent = message;
+    fromMessage.hidden = false;
+  };
+  byId('locate').addEventListener('click', () => {
+    say(LOCATING);
+    locate((point) => {
+      setPin(point);
+      getMap()?.movePin(point);
+    }, say);
+  });
 
   const atOwnHome = ({ lat, lon }: Point) => {
     const home = getHome();
