@@ -53,6 +53,8 @@ const MARGIN = 28;
 const AROUND_ZOOM = 12;
 /** Less map than this cannot frame anything. */
 const SMALLEST_PX = 60;
+/** With longer gaps between frames than this, travelling to a route only holds up the page. */
+const SLOW_MS = 80;
 /** Room beyond the region, so that places at its edge can still be centred. */
 const SLACK = 0.6;
 
@@ -145,7 +147,12 @@ export async function createMap(
     const { x, y } = map.project([lon, lat]);
     const { top, right, bottom, left } = insets();
     const { clientWidth, clientHeight } = map.getContainer();
-    return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
+    // The pin stands on its point, so all of it has to fit above.
+    const { offsetWidth, offsetHeight } = pinElement;
+    return (
+      x > left + offsetWidth / 2 && x < clientWidth - right - offsetWidth / 2 &&
+      y > top + offsetHeight && y < clientHeight - bottom
+    );
   };
 
   let pinShown = true;
@@ -328,8 +335,11 @@ export async function createMap(
         'text-font': ['Noto Sans Regular'],
         'text-size': 14,
         'text-max-width': 9,
-        'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
-        'text-radial-offset': 0.9,
+        'text-variable-anchor-offset': [
+          'match', ['get', 'line'],
+          'east', ['literal', ['right', [-0.9, 0], 'top', [0, 0.6], 'bottom', [0, -0.6], 'left', [0.9, 0]]],
+          ['literal', ['left', [0.9, 0], 'right', [-0.9, 0], 'top', [0, 0.6], 'bottom', [0, -0.6]]],
+        ] as never,
         'text-justify': 'auto',
       },
       paint: { 'text-color': INK, 'text-halo-color': LAND, 'text-halo-width': 2 },
@@ -370,11 +380,33 @@ export async function createMap(
     if (wide < SMALLEST_PX || high < SMALLEST_PX) return;
     const bounds = spots.reduce((all, at) => all.extend(at), new LngLatBounds(spots[0], spots[0]));
     // The names at the ends need room beside them.
-    map.fitBounds(bounds, {
+    const go = (animate: boolean) => map.fitBounds(bounds, {
       padding: { top: Math.min(MARGIN, high / 6), bottom: Math.min(MARGIN, high / 6), left: Math.min(90, wide / 5), right: Math.min(90, wide / 5) },
-      maxZoom: spots.length > 1 ? CLOSE_ZOOM : AROUND_ZOOM, duration: TRAVEL_MS, animate: !still,
+      maxZoom: spots.length > 1 ? CLOSE_ZOOM : AROUND_ZOOM, duration: TRAVEL_MS, animate,
     });
+    const smooth = !still && pace < SLOW_MS;
+    // Halved so that one slow spell is not held against the device for good.
+    pace /= 2;
+    lastFrame = undefined;
+    arrive = smooth ? () => go(false) : undefined;
+    go(smooth);
   }
+
+  /** Running average of the time between frames while travelling to a route. */
+  let pace = 0;
+  let lastFrame: number | undefined;
+  let arrive: (() => void) | undefined;
+  map.on('moveend', () => (arrive = undefined));
+  map.on('render', () => {
+    if (!arrive) return;
+    const now = performance.now();
+    if (lastFrame !== undefined) pace += (now - lastFrame - pace) * 0.35;
+    lastFrame = now;
+    if (pace < SLOW_MS) return;
+    const finish = arrive;
+    arrive = undefined;
+    finish();
+  });
 
   const popup = new Popup({ closeButton: false, closeOnClick: true, offset: 10 });
 
@@ -545,8 +577,8 @@ export async function createMap(
           ...(shape?.lines ?? []).map(({ kind, path }) => ({
             type: 'Feature' as const, properties: { kind }, geometry: { type: 'LineString' as const, coordinates: path },
           })),
-          ...(shape?.marks ?? []).map(({ kind, at, label }) => ({
-            type: 'Feature' as const, properties: { kind, label }, geometry: { type: 'Point' as const, coordinates: at },
+          ...(shape?.marks ?? []).map(({ kind, at, label, line = 'west' }) => ({
+            type: 'Feature' as const, properties: { kind, label, line }, geometry: { type: 'Point' as const, coordinates: at },
           })),
         ],
       });

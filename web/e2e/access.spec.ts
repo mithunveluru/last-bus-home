@@ -182,3 +182,15 @@ test('the info panel lists every known limit', async ({ page }) => {
     await expect(page.locator('#info')).toContainText(phrase);
   }
 });
+
+test('a pin moved by search is never cut off by the edge of a sideways phone', async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 360 });
+  await open(page, '/#lat=12.97520&lon=80.22120&mode=home');
+  await page.locator('.choice label').first().click();
+  await page.locator('#from').fill('T. Nagar');
+  await page.locator('#from').press('Enter');
+  await expect(page.locator('#from')).toHaveValue('T. Nagar');
+  // The pin glides first, and only then is it known where it ends up.
+  await page.waitForTimeout(2500);
+  expect((await page.locator('#pin').boundingBox())?.y).toBeGreaterThanOrEqual(0);
+});

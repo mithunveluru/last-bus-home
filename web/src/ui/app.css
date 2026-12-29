@@ -1582,6 +1582,10 @@ h2[tabindex]:focus {
   color: var(--link);
 }
 
+#stay-lead .second {
+  margin-top: 16px;
+}
+
 .centred,
 #to-map {
   text-align: center;
