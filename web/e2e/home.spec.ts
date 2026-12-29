@@ -253,6 +253,7 @@ test('a bus that was missed gives way to what is left', async ({ page }) => {
   await page.clock.setFixedTime(evening('23:12'));
   await askFor(page);
   await page.locator('[data-key=hurry]').click();
+  await expect(page.locator('#go-body')).toContainText('Miss it and the next one is not until 1:25 am, direct.');
   await page.locator('[data-key=missed]').click();
   await expect(page.locator('h1:visible')).toHaveText(/^The 11:20 has gone, but you can still get home\.$/);
 });

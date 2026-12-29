@@ -38,8 +38,14 @@ export function createGoing(context: Context, { journey, missed, arrived, shareR
 
   function afterThis(state: Tonight): string {
     const [next, ...more] = state.left;
-    if (!next) return state.runsPast ? '' : 'Miss it and there is no later bus this evening.';
-    const which = `at ${clock(next.legs[0].dep)}, ${next.legs.length === 1 ? 'direct' : `with ${changes(next).toLowerCase()}`}`;
+    const describe = (ride: RideHome) =>
+      `${clock(ride.legs[0].dep)}, ${ride.legs.length === 1 ? 'direct' : `with ${changes(ride).toLowerCase()}`}`;
+    if (!next) {
+      const [night] = state.later;
+      if (night) return `Miss it and the next one is not until ${describe(night)}.`;
+      return state.runsPast ? '' : 'Miss it and there is no later bus tonight.';
+    }
+    const which = `at ${describe(next)}`;
     return more.length === 0 && !state.runsPast
       ? `Miss it and you still have one more, ${which}.`
       : `Miss it and the next one is ${which}.`;

@@ -10,7 +10,7 @@ export type Spot = [lon: number, lat: number];
 /** A way home as the map draws it. */
 export interface RouteShape {
   lines: { kind: 'first' | 'later' | 'walk'; path: Spot[] }[];
-  marks: { kind: 'stop' | 'home'; at: Spot; label: string }[];
+  marks: { kind: 'stop' | 'home'; at: Spot; label: string; /** Which side of the mark a dotted line leaves from. */ line?: 'east' | 'west' }[];
 }
 
 /** A shorter walk would not show. */
@@ -42,8 +42,12 @@ export function rideShape(
     marks: [{ kind: 'stop', at: at(first.from), label: timed(walks ? stopName(first.from) : start.name, first.dep) }],
   };
   if (walks) {
+    // Side by side, a name would cover the line to the other one.
+    const { lat, lon } = stopAt(first.from);
+    const beside = Math.abs(start.lon - lon) > Math.abs(start.lat - lat);
+    if (beside) shape.marks[0].line = start.lon > lon ? 'east' : 'west';
     shape.lines.push({ kind: 'walk', path: [spot(start), at(first.from)] });
-    shape.marks.push({ kind: 'stop', at: spot(start), label: start.name });
+    shape.marks.push({ kind: 'stop', at: spot(start), label: start.name, line: beside && start.lon < lon ? 'east' : 'west' });
   }
   legs.slice(1).forEach((leg, i) => {
     if (leg.from !== legs[i].to) shape.lines.push({ kind: 'walk', path: [at(legs[i].to), at(leg.from)] });

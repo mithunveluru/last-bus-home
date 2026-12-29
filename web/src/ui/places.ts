@@ -154,15 +154,16 @@ export function createGazetteer({ names, lat, lon }: Stops): Gazetteer {
       const limit = slips(wanted.length);
       return entries
         .flatMap((entry) => {
-          let rank = 3;
+          const known = entry.order < landmarks.length;
+          let rank = 4;
           if (!exact) {
             // Place names have many spellings in English, so close ones count when none is exact.
             rank = Math.min(...entry.tails.map((tail) => slipsToStart(wanted, tail, limit)));
             return rank <= limit ? [{ ...entry, rank }] : [];
           }
-          if (entry.whole.startsWith(wanted)) rank = entry.order < landmarks.length ? 0 : 1;
-          else if (entry.tails.some((tail) => tail.startsWith(wanted))) rank = 2;
-          return rank < 3 ? [{ ...entry, rank }] : [];
+          if (entry.whole.startsWith(wanted)) rank = known ? 0 : 2;
+          else if (entry.tails.some((tail) => tail.startsWith(wanted))) rank = known ? 1 : 3;
+          return rank < 4 ? [{ ...entry, rank }] : [];
         })
         .sort((a, b) => a.rank - b.rank || a.whole.length - b.whole.length || a.order - b.order)
         .slice(0, RESULTS)

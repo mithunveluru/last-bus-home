@@ -7,6 +7,7 @@ const STOPS: [name: string, lat: number, lon: number][] = [
   ['Anna Nagar', 12.868, 80.064],
   ['Anna Nagar Roundtana', 13.085, 80.22],
   ['Anna Nagar West Depot', 13.094, 80.198],
+  ['Nagara Thottam', 13.2, 80.3],
   ['Water Tank', 13.2, 80.1],
   ['Water Tank', 13.2005, 80.1],
   ['Water Tank', 12.8, 80.1],
@@ -28,11 +29,16 @@ describe('search', () => {
     expect(names('t nagar')[0]).toBe('T. Nagar');
     expect(names('Pondy')[0]).toBe('T. Nagar');
   });
+  it('puts well known areas before stops that only start the same way', () => {
+    expect(names('nagar').slice(0, 2)).toEqual(['T. Nagar', 'Anna Nagar']);
+    expect(names('nagar')).toContain('Nagara Thottam');
+    expect(names('nagara')).toEqual(['Nagara Thottam']);
+  });
   it('matches from the start of any word', () => {
     expect(names('west depot')).toEqual(['Anna Nagar West Depot']);
   });
   it('joins the two sides of a road but not places far apart', () => {
-    expect(gazetteer.search('water tank').map((place) => place.stops)).toEqual([[5, 6], [7]]);
+    expect(gazetteer.search('water tank').map((place) => place.stops)).toEqual([[6, 7], [8]]);
   });
   it('tells places with the same name apart', () => {
     const found = gazetteer.search('anna nagar').filter((place) => place.name === 'Anna Nagar');
