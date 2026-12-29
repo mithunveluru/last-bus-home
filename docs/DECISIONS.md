@@ -129,3 +129,11 @@ The list uses the sweep behind the map, exact to 5 minutes, instead of a search 
 
 ## D37. One map, one more source (2026-12-24)
 The way home is drawn on the same map from a single extra source: the first bus in the dark blue of streets after 11 pm, later ones in the dark pink, walks and auto rides dotted. The reach, its colours and its stops step back while it shows. The map remembers where the user had left it. Names on it use the font the basemap already loads. The screen is painted before the map is redrawn, because drawing the map is the slow part. A screen fades in from 60 percent and not from nothing: with the map busy in a software renderer the fade was held at its first frame for over 2 seconds, which left an empty panel. On a phone the map credit covers the start of the ride, so outside the Map view it folds up to its button after 5 seconds, as OpenStreetMap's attribution guidelines allow.
+
+## D38. Smaller repairs after a walk through every screen (2026-12-29)
+- Search puts familiar areas before any stop that only starts the same way: "nagar" gave Nagara Thottam before T. Nagar.
+- "Leave now" names the next night bus, if there is one, instead of saying that there is no later bus.
+- When an auto ride or a walk to the first stop runs mostly east to west, the names of its two ends go on the outside, because they covered the line.
+- The map moves when a pin chosen by search would be cut off at its edge, not only when its point is outside.
+- Travelling to a route stops, and the map jumps there, when frames are more than 80 ms apart on average. D21 did the same for blending. The animation was most of the drawing on a slow renderer and held up the answer.
+- The browser tests use two browsers at a time instead of three. Each draws the map in software on several cores, and with three, two tests ran out of time.

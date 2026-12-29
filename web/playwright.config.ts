@@ -7,7 +7,8 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: './test-results',
   fullyParallel: true,
-  workers: 3,
+  // Each browser draws the map in software on several cores. With three, pages stood still for seconds.
+  workers: 2,
   timeout: 60_000,
   expect: { timeout: 20_000 },
   forbidOnly: Boolean(process.env.CI),
