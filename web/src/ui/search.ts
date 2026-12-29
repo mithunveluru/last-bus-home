@@ -21,13 +21,23 @@ export interface Search {
   focus(): void;
   /** Looks again, for words typed before the timetable was in. */
   again(): void;
+  /** Whether someone is still choosing, also when the keyboard is away. */
+  busy(): boolean;
 }
+
+/** The click of a tap comes a little after the finger has left. */
+const CLICK_MS = 400;
 
 /** A text box with a list of matching places, following the ARIA combobox pattern. */
 export function createSearch({ input, list, find, from, choose, resting }: SearchOptions): Search {
   let places: Place[] = [];
   let active = -1;
   let quiet = false;
+  /** From entering the box until a place is chosen or something else is used. */
+  let choosing = false;
+  /** While a finger is on the list it must not change, or the tap would miss. */
+  let held = false;
+  let waiting = false;
   const invitation = input.placeholder;
 
   const close = () => {
@@ -38,7 +48,9 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
   };
 
   const pick = (place: Place) => {
+    held = waiting = choosing = false;
     close();
+    input.placeholder = invitation;
     choose(place);
     input.value = resting();
     input.blur();
@@ -52,6 +64,10 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
   };
 
   const open = (query: string) => {
+    if (held) {
+      waiting = true;
+      return;
+    }
     const found = find(query);
     if (!found) return;
     places = found;
@@ -66,7 +82,7 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
       if (place.hint) label.append(text('small', '', ` ${place.hint}`));
       const here = from();
       item.append(label, text('span', 'option-away', here ? distance(distanceM(here, place)) : ''));
-      // Runs before the box loses focus, which would close the list first.
+      // Keeps the cursor in the box.
       item.addEventListener('pointerdown', (event) => event.preventDefault());
       item.addEventListener('click', () => pick(place));
       return item;
@@ -82,23 +98,61 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
     input.setAttribute('aria-expanded', 'true');
   };
 
-  input.addEventListener('focus', () => {
+  const enter = () => {
+    if (choosing) return;
+    choosing = true;
     // Selecting the old name is not enough: a phone puts the cursor back inside it after the tap.
     input.placeholder = resting() || invitation;
     input.value = '';
-    if (!quiet) open('');
-  });
-  input.addEventListener('click', () => {
-    if (list.hidden) open('');
-  });
-  input.addEventListener('input', () => open(input.value));
-  input.addEventListener('blur', () => {
+  };
+
+  const leave = () => {
+    if (!choosing) return;
+    choosing = false;
     close();
     input.placeholder = invitation;
     input.value = resting();
+    input.blur();
+  };
+
+  const release = () => {
+    held = false;
+    if (waiting && choosing) open(input.value);
+    waiting = false;
+  };
+  list.addEventListener('pointerdown', () => (held = true));
+  list.addEventListener('pointerup', () => setTimeout(release, CLICK_MS));
+  list.addEventListener('pointercancel', release);
+
+  // Losing the focus does not count as leaving: a phone also takes it away when its keyboard closes.
+  const elsewhere = ({ target }: Event) => target !== input && !list.contains(target as Node);
+  document.addEventListener('focusin', (event) => {
+    if (elsewhere(event)) leave();
+  });
+  // Before the button's own work, which may be to come back here.
+  document.addEventListener('click', (event) => {
+    if (elsewhere(event)) leave();
+  }, true);
+  // An iPhone sends no click for plain parts of the page. Scrolling ends in a cancel instead.
+  document.addEventListener('pointerup', (event) => {
+    if (elsewhere(event) && !(event.target as Element).closest('button, a, label')) leave();
+  });
+
+  input.addEventListener('focus', () => {
+    enter();
+    if (!quiet) open(input.value);
+  });
+  input.addEventListener('click', () => {
+    enter();
+    if (list.hidden) open(input.value);
+  });
+  input.addEventListener('input', () => {
+    choosing = true;
+    open(input.value);
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      choosing = false;
       input.value = resting();
       input.select();
       close();
@@ -122,7 +176,8 @@ export function createSearch({ input, list, find, from, choose, resting }: Searc
       quiet = false;
     },
     again() {
-      if (document.activeElement === input && input.value !== '') open(input.value);
+      if (choosing && input.value !== '') open(input.value);
     },
+    busy: () => choosing,
   };
 }

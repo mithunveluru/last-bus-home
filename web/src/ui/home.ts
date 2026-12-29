@@ -394,7 +394,7 @@ export function createHome(context: Context) {
 
   function showFields() {
     const home = context.home();
-    if (document.activeElement !== startInput) startInput.value = start?.name ?? '';
+    if (!startSearch.busy()) startInput.value = start?.name ?? '';
     for (const field of [homeName, inviteHome]) {
       field.textContent = home?.name ?? SEARCH_WORDS;
       field.classList.toggle('empty', !home);

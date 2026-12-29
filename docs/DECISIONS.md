@@ -143,3 +143,6 @@ The way home is drawn on the same map from a single extra source: the first bus 
 - On the first screen a tap on the map sets where the rider is. It used to do nothing, although the map takes up a third of the screen. The map behind an answer still ignores taps, so that a stray one does not change the trip.
 - "Use my location" says that it is looking, because a phone can take up to 10 seconds.
 - Autocorrect is off in the boxes for places. It does not know the names of areas.
+
+## D40. A list that stays put (2026-12-29)
+Losing the focus no longer closes a list of places. A phone takes the focus away when its keyboard closes, so the list and the typed words vanished before anything could be tapped, or in the middle of a tap. The list now closes when a place is chosen, when something else is tapped or focused, or on Escape. While a finger is on it, it is not drawn again: a keyboard may hand over its last word at that moment, and the tap would land on an entry that is gone.
