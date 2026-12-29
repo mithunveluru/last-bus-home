@@ -95,6 +95,8 @@ export async function createMap(
   onBasemap: (available: boolean) => void,
   /** How much of each side of the map is hidden behind the page. */
   insets: () => Insets,
+  /** A tap while the pin is put away. */
+  onTap: (point: Point) => void,
 ): Promise<ReachMap> {
   const map = new MapLibre({
     container: 'map',
@@ -178,8 +180,10 @@ export async function createMap(
   pin.on('dragstart', () => stopGliding());
   pin.on('dragend', () => place(pinPoint()));
   map.on('click', (event) => {
-    if (!pinShown || pinElement.contains(event.originalEvent.target as Node)) return;
-    place({ lat: event.lngLat.lat, lon: event.lngLat.lng });
+    if (pinElement.contains(event.originalEvent.target as Node)) return;
+    const point = { lat: event.lngLat.lat, lon: event.lngLat.lng };
+    if (pinShown) place(point);
+    else onTap(clampToRegion(point));
   });
 
   let settle = 0;

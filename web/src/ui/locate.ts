@@ -1,6 +1,8 @@
 import type { Point } from '../engine/types.ts';
 import { REGION } from './link.ts';
 
+export const LOCATING = 'Finding where you are.';
+
 /** Asks the browser where the rider is. Nothing is kept, and nothing is asked until this is called. */
 export function locate(found: (point: Point) => void, failed: (message: string) => void): void {
   // Older or insecure contexts lack this, whatever the types say.
